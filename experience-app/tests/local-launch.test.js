@@ -403,7 +403,7 @@ test('browser flow requires a real user click, prevents duplicate submits and cl
   const button = {}, status = {}, help = {}, retry = { hidden: true, removeAttribute() { delete this.href; }, click() { clicks++; } };
   const form = { querySelector: () => button, addEventListener: (_, fn) => { submit = fn; } };
   const panel = { dataset: { localLaunch: path, working: 'working', sent: 'sent', error: 'error', expired: 'expired' }, querySelector: key => ({ form, '[role=status]': status, '[data-local-retry]': retry, '[data-local-help]': help })[key] };
-  runInNewContext(localClient, { document: { querySelectorAll: () => [panel] }, fetch: () => new Promise(resolve => { resolveFetch = resolve; }), FormData: class {}, URLSearchParams: class {}, Date, clearTimeout() {}, setTimeout(fn) { expire = fn; } });
+  runInNewContext(localClient, { document: { querySelectorAll: selector => selector === '[data-local-launch]' ? [panel] : [] }, fetch: () => new Promise(resolve => { resolveFetch = resolve; }), FormData: class {}, URLSearchParams: class {}, Date, clearTimeout() {}, setTimeout(fn) { expire = fn; } });
   const first = submit({ preventDefault() {} }); await submit({ preventDefault() {} }); assert.equal(button.disabled,true);
   resolveFetch(Response.json({ uri: await uri(), expires_at: now()+60 })); await first;
   assert.equal(clicks,0); assert.equal(button.disabled,false); assert.equal(button.hidden,true); assert.equal(retry.hidden,false); assert.equal(status.textContent,'sent');

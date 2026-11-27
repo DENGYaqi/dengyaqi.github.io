@@ -86,15 +86,16 @@ test('demo controls play on demand, stop others, restore poster and stop on clos
     click() { this.dispatchEvent(new Event('click')); }
   }
   const sections = [1, 2].map(number => {
-    const elements = Object.fromEntries(['.demo-preview', 'dialog', 'img', '.demo-play', '.demo-error', '.demo-size', '.demo-zoom', '.demo-close', '[data-demo-controls]'].map(key => [key, new Element()]));
+    const elements = Object.fromEntries(['.demo-preview', '.demo-thumbnail', 'dialog', 'img', '.demo-play', '.demo-error', '.demo-size', '.demo-zoom', '.demo-close', '[data-demo-controls]'].map(key => [key, new Element()]));
     elements.dialog.querySelector = () => elements.img;
+    elements.dialog.dataset = { original:'Original',fit:'Fit' };
     elements['.demo-preview'].src = `/poster-${number}`;
     return { elements, dataset: { demo: `/gif-${number}`, poster: `/poster-${number}`, play: 'Play', stop: 'Stop' }, querySelector: key => elements[key], querySelectorAll: key => [elements[key]] };
   });
   const document = new Element();
   document.querySelectorAll = () => sections;
   document.hidden = false;
-  runInNewContext(client, { document });
+  runInNewContext(client, { document, Event, CustomEvent });
   const first = sections[0].elements, second = sections[1].elements;
   assert.equal(first['.demo-preview'].src, '/poster-1');
   assert.equal(first['[data-demo-controls]'].hidden, false);
@@ -107,6 +108,7 @@ test('demo controls play on demand, stop others, restore poster and stop on clos
   assert.equal(first.dialog.open, true);
   first['.demo-play'].click();
   assert.equal(first.img.src, '/gif-1');
+  assert.equal(first['.demo-preview'].src, '/poster-1');
   first['.demo-size'].click();
   assert.equal(first['.demo-size'].attributes.get('aria-pressed'), 'true');
   first['.demo-close'].click();

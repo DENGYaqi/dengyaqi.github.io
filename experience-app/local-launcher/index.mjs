@@ -9,8 +9,11 @@ import { LocalState } from './state.mjs';
 import { LocalDocker } from './docker.mjs';
 import { statusServer } from './status.mjs';
 import { NativeRuntime } from './native.mjs';
+import { readinessErrors } from './readiness.mjs';
+import { localCopy } from '../src/local-launch-copy.js';
 
 const execute = promisify(execFile);
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 export async function openBrowser(url) {
   const command = Buffer.from('Start-Process -FilePath $env:YAQI_LOCAL_OPEN_URL', 'utf16le').toString('base64');
   const powershell = join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
@@ -21,28 +24,40 @@ export async function launchLocal(uri, config, dependencies = {}) {
   let ticket;
   try { ticket = await verifyLocalTicket(parseLocalUri(uri), config.public_key, config.issuer); } catch { throw new Error('ticket'); }
   const project = config.projects[ticket.sub];
-  const status = await (dependencies.statusServer || statusServer)(ticket.lang, project?.title || '');
+  const target = ticket.target && project?.targets?.[ticket.target];
+  const status = await (dependencies.statusServer || statusServer)(ticket.lang, `${project?.title || ''}${target ? ' · ' + localCopy[ticket.lang].targets[ticket.target] : ''}`);
   const store = new LocalState(config.state_path), started = [];
-  let operation;
+  let operation, opened = false;
   try {
-    operation = store.begin(ticket);
-    await (dependencies.openBrowser || openBrowser)(status.url);
+    if (target) { await (dependencies.openBrowser || openBrowser)(status.url); opened = true; }
+    const deadline = Date.now() + (project?.timeout_seconds || 180) * 1000;
+    for (;;) {
+      try { operation = store.begin(ticket); break; }
+      catch (error) {
+        if (!target || error.message !== 'busy' || Date.now() >= deadline) throw error;
+        status.set('queued');
+        await (dependencies.sleep || sleep)(1000);
+      }
+    }
+    if (!opened) { await (dependencies.openBrowser || openBrowser)(status.url); opened = true; }
+    status.set('checking');
     if (!project) throw new Error('not_configured');
     if (project.mode === 'unavailable') throw new Error('blocked');
+    if ((project.targets || ticket.target) && !target) throw new Error('ticket');
     const docker = dependencies.docker || new LocalDocker(config);
     const update = stage => { store.update(operation, started); status.set(stage); };
     const recordStarted = id => { started.push(id); store.update(operation, started); };
     const result = ['native','sample','android'].includes(project.mode)
       ? await (dependencies.native || new NativeRuntime(config,{docker})).launch(project,ticket.sub,store,update,recordStarted)
-      : {url:await docker.launch(project,update,recordStarted)};
+      : {url:await docker.launch(target ? { ...project, ...target } : project,update,recordStarted)};
     store.update(operation, started, 'ready'); status.set('ready','',result.url || '',false,project.reason?.[ticket.lang] || project.reason?.zh || '',result.output || '');
     return { state: 'ready', ...result, started, status };
   } catch (error) {
-    const code = ['ticket','busy','not_configured','blocked','context','container','unavailable','health','config','artifact','process','device'].includes(error.message) ? error.message : 'unknown';
+    const code = ['ticket','busy','not_configured','blocked','context','container','unavailable','health','config','artifact','process','device',...readinessErrors].includes(error.message) ? error.message : 'unknown';
     try { if (operation) store.update(operation, started, 'failed', code); }
     catch { /* Failed storage must not hide the original error or the in-memory started list. */ }
     status.set('failed', code, '', started.length > 0, code === 'blocked' ? project.reason?.[ticket.lang] || project.reason?.zh || '' : '');
-    if (!operation) await (dependencies.openBrowser || openBrowser)(status.url);
+    if (!opened) await (dependencies.openBrowser || openBrowser)(status.url);
     return { state: 'failed', error: code, started, status };
   } finally { store.close(); }
 }

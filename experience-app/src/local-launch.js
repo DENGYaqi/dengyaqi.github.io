@@ -1,6 +1,6 @@
 import { validCsrf } from './auth.js';
 import { now, publicOrigin, uuidPattern } from './runtime-shared.js';
-import { issueLocalTicket } from './local-ticket.js';
+import { issueLocalTicket, localTargets } from './local-ticket.js';
 import { localCopy } from './local-launch-copy.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -21,6 +21,7 @@ export function localCatalog(env) {
     if (!catalog || Array.isArray(catalog) || typeof catalog !== 'object') return {};
     for (const [id,item] of Object.entries(catalog)) {
       if (!uuidPattern.test(id) || !item || !['web','desktop','android','sample','document','unavailable'].includes(item.kind) || (item.file_id && !uuidPattern.test(item.file_id)) || !item.note || !['zh','en','ja','fr'].every(lang => typeof item.note[lang] === 'string' && item.note[lang].length <= 600)) return {};
+      if (item.targets !== undefined && (item.kind !== 'web' || !Array.isArray(item.targets) || item.targets.length !== 2 || new Set(item.targets).size !== 2 || item.targets.some(target => !localTargets.includes(target)))) return {};
     }
     return catalog;
   } catch { return {}; }
@@ -35,8 +36,10 @@ export function localProjectEnabled(env, id) {
 export function localLaunchPanel(id, session, lang, env) {
   const base = localCopy[lang], item = localCatalog(env)[id];
   const c = { ...base, start:base.kinds[item?.kind] || base.start, intro:item ? escape(item.note[lang]) : base.intro };
+  if (item?.targets && session?.role !== 'admin') return `<section class="launch-panel"><h3>${c.title}</h3><div class="actions">${item.targets.map(target => `<button class="secondary" type="button" disabled>${c.targets[target]} ↗</button>`).join('')}</div><p role="status">${c.adminRequired}</p><p>${escape(session?.email || '')}</p><form method="post" action="/${lang}/logout/"><input type="hidden" name="csrf" value="${escape(session?.csrf_token)}"><input type="hidden" name="next" value="/${lang}/projects/${id}/"><button type="submit">${c.switchAccount}</button></form></section>`;
   if (item?.kind === 'document' && item.file_id) return `<section class="launch-panel"><h3>${base.kinds.document}</h3><p>${c.intro}</p><a href="/files/${item.file_id}">${base.kinds.document} ↗</a></section>`;
   if (!localProjectEnabled(env, id)) return `<section class="launch-panel"><h3>${c.title}</h3><p>${item ? c.intro : c.not_configured}</p></section>`;
+  if (item?.targets) return `<section class="launch-panel" data-local-targets="/api/projects/${id}/local-launch" data-csrf="${escape(session.csrf_token)}" data-lang="${lang}" data-working="${c.working}" data-ready="${c.targetsReady}" data-sent="${c.targetSent}" data-error="${c.error}" data-expired="${c.expired}"><h3>${c.title}</h3><p>${c.intro}</p><div class="actions">${item.targets.map(target => `<a class="button" data-local-target="${target}" aria-disabled="true" tabindex="-1">${c.targets[target]} ↗</a>`).join('')}</div><p role="status" aria-live="polite">${c.working}</p><button type="button" class="secondary" data-local-refresh hidden>${c.refreshLinks}</button><p class="muted">${c.directHelp}</p><p><a href="/${lang}/local-launch/setup/">${c.setup}</a></p></section>`;
   return `<section class="launch-panel" data-local-launch="/api/projects/${id}/local-launch" data-working="${c.working}" data-sent="${c.sent}" data-error="${c.error}" data-expired="${c.expired}"><h3>${c.title}</h3><p>${c.intro}</p><form method="post" action="/api/projects/${id}/local-launch"><input type="hidden" name="csrf" value="${escape(session.csrf_token)}"><input type="hidden" name="lang" value="${lang}"><button type="submit">${c.start} ↗</button></form><p role="status" aria-live="polite"></p><p><a data-local-retry hidden>${c.retry}</a></p><p><a href="/${lang}/local-launch/setup/">${c.setup}</a></p><p class="muted" data-local-help hidden>${c.help}</p></section>`;
 }
 export async function handleLocalLaunch(request, env, session, ui) {
@@ -61,11 +64,13 @@ export async function handleLocalLaunch(request, env, session, ui) {
   const project = await env.DB.prepare("SELECT id FROM projects WHERE id = ? AND status = 'published'").bind(launch[1]).first();
   if (!project) return json({ error: 'not_found' }, 404);
   if (!localProjectEnabled(env, project.id)) return json({ error: 'not_configured' }, 409);
+  const target = form.get('target'), targets = localCatalog(env)[project.id]?.targets;
+  if (targets ? !targets.includes(target) : target !== null) return json({ error: 'invalid_target' }, 400);
   const timestamp = now(), key = `local-launch:${session.id}`;
   await env.DB.prepare('INSERT INTO login_attempts (key,hits,window_start) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET hits=CASE WHEN window_start <= ? THEN 1 ELSE hits+1 END, window_start=CASE WHEN window_start <= ? THEN excluded.window_start ELSE window_start END').bind(key, timestamp, timestamp - 60, timestamp - 60).run();
   if ((await env.DB.prepare('SELECT hits FROM login_attempts WHERE key = ?').bind(key).first()).hits > 10) return json({ error: 'rate_limited' }, 429);
   let ticket;
-  try { ticket = await issueLocalTicket(JSON.parse(env.LOCAL_LAUNCH_PRIVATE_KEY), project.id, lang, env.LOCAL_LAUNCH_ISSUER, timestamp); }
+  try { ticket = await issueLocalTicket(JSON.parse(env.LOCAL_LAUNCH_PRIVATE_KEY), project.id, lang, env.LOCAL_LAUNCH_ISSUER, timestamp, target ?? undefined); }
   catch { return json({ error: 'unavailable' }, 503); }
   return json({ uri: `yaqi-local://launch?ticket=${ticket}`, expires_at: timestamp + 60 });
 }

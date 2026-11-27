@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fingerprint, localUrl } from './config.mjs';
+import { verifyReadiness, runReadiness } from './readiness.mjs';
 
 const execute = promisify(execFile);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -9,6 +10,8 @@ export class LocalDocker {
     this.config = config;
     this.fetch = dependencies.fetch || fetch;
     this.sleep = dependencies.sleep || sleep;
+    this.verifyReadiness = dependencies.verifyReadiness || verifyReadiness;
+    this.runReadiness = dependencies.runReadiness || runReadiness;
     const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^DOCKER_/i.test(key)));
     this.command = dependencies.command || (async (args, timeout = 20000) => (await execute(config.docker_path, args, { shell: false, windowsHide: true, env, timeout, maxBuffer: 4 * 1024 * 1024 })).stdout);
   }
@@ -49,7 +52,8 @@ export class LocalDocker {
     await this.ensureEngine(update);
     const serviceDeadline = Date.now() + project.timeout_seconds * 1000;
     // Validate the complete allowlist before starting any container.
-    for (const item of project.containers) await this.inspect(item);
+    update('verifying');
+    await Promise.all(project.containers.map(item => this.inspect(item)));
     update('starting');
     for (const item of project.containers) {
       if (Date.now() >= serviceDeadline) throw new Error('health');
@@ -74,8 +78,10 @@ export class LocalDocker {
     }
   }
   async launch(project, update, recordStarted) {
+    if (project.readiness_program) await this.verifyReadiness(project.readiness_program);
     if (project.mode === 'docker') await this.startContainers(project, update, recordStarted);
     update('waiting');
+    if (project.readiness_program) await this.runReadiness(project.readiness_program, project.timeout_seconds * 1000, recordStarted);
     const deadline = Date.now() + project.timeout_seconds * 1000;
     do {
       update('waiting');

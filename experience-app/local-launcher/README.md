@@ -2,6 +2,8 @@
 
 管理员在项目 GIF 下点击“启动本机项目”，网站签发 60 秒有效的单次凭证，然后显示醒目的“打开本机启动器”链接。必须由用户直接点击该链接，通过 `yaqi-local` 协议唤起当前电脑的启动器；不在异步请求后模拟点击或声称已经打开程序。启动器检查签名和本机登记信息，必要时打开 Docker Desktop，按依赖顺序启动已有容器；服务就绪后打开本机项目。浏览器首次可能要求确认打开应用，不能自动跳过此确认。
 
+贝朗支持“启动本地管理端”和“启动本地聊天端”两个入口，页面提前准备短效签名链接，用户直接点击对应按钮打开启动器。私有 Docker 项目可用 `targets: {admin: {open_url, health_urls}, chat: {open_url, health_urls, readiness_program}}` 代替顶层打开地址、健康检查和就绪程序；容器、超时和项目启动锁共用。签名绑定 `target`，未指定或未登记的目标会被拒绝。详见 [BRAUN.md](BRAUN.md)。
+
 这会启动**点击按钮的电脑**上的项目。访客不能借此控制站长电脑，站外在线体验仍由独立的 `LAUNCH_ENABLED` 开关控制。本模式不需要自有域名、路由器端口转发或公网 Docker API。
 
 ## 安装与配置
@@ -26,7 +28,7 @@ Windows 交接链接时可能将 `yaqi-local://launch?ticket=…` 规范化为 `
 | `state_path` | 仓库外的 SQLite 绝对路径，用于凭证去重和启动记录 |
 | `projects` | 以现有项目 UUID 为键的登记表 |
 
-项目包含 `title`、`mode`。`mode: "docker"` 还需要 `open_url`、`health_urls`、`timeout_seconds`（5–180），以及按依赖顺序排列的 `containers`。每个容器记录完整 `id` 和 `fingerprint`（由 `config.mjs` 的同名函数根据 Docker inspect 结果生成），校验名称、镜像、Compose 归属、挂载和端口。容器重建后须人工重新核对、登记，不能按名称自动接纳替代容器。
+项目包含 `title`、`mode`。`mode: "docker"` 还需要 `open_url`、`health_urls`、`timeout_seconds`（5–600 秒），以及按依赖顺序排列的 `containers`；其他模式的等待时限仍为 5–180 秒。每个容器记录完整 `id` 和 `fingerprint`（由 `config.mjs` 的同名函数根据 Docker inspect 结果生成），校验名称、镜像、Compose 归属、挂载和端口。容器重建后须人工重新核对、登记，不能按名称自动接纳替代容器。
 
 `mode: "open"` 仅检查并打开已运行服务，不启动原生程序；`mode: "unavailable"` 显示 `reason` 中的四语原因，不操作 Docker。缺少配置、依赖硬件、仅有研究资料或被排除的项目应使用此状态。HTTP 地址只能是 loopback 且带明确端口，不允许任意网址、命令、Compose 文件或脚本从网页传入。
 
@@ -64,7 +66,7 @@ Android 仅启动登记的现有 AVD（固定端口及 `-no-snapshot-save`），
 
 导出工具会按 UTF-8 字节长度将较大的目录拆成 `LOCAL_LAUNCH_CATALOG_1` 等配置项，主项只保存分片数量。每项不超过 4500 字节，适配 Cloudflare 单变量 5 KB 的限制；上传整个输出文件，不能遗漏分片。缺片、重复项目或格式错误时拒绝签发，不使用不完整目录。
 
-- `POST /api/projects/{id}/local-launch`：管理员登录、同源 CSRF、已发布项目、每账号每分钟最多 10 次；返回单次 URI 和到期时间，禁止缓存。
+- `POST /api/projects/{id}/local-launch`：管理员登录、同源 CSRF、已发布项目、每账号每分钟最多 10 次；双入口项目还需指定 `target=admin` 或 `target=chat`。返回单次 URI 和到期时间，禁止缓存。
 - `GET /{lang}/local-launch/setup/`：管理员配置说明。
 - `GET /local-launch.js`：无配置和凭据的前端交互脚本。
 

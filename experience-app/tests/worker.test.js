@@ -528,6 +528,132 @@ test('work timeline shows private copy and links only published projects in all 
   assert.equal((await worker.fetch(request('/zh/experiences/no_such_job/', cookie), env, {})).status, 404);
 });
 
+test('work showcases use protected project-owned covers and preserve localized detail links', async () => {
+  const { env, DB, sqlite } = fixture();
+  const cookie = await loginCookie(DB, 'guest');
+  const otherId = '44444444-4444-4444-8444-444444444444';
+  const foreignCover = '55555555-5555-4555-8555-555555555555';
+  const ownIcon = '66666666-6666-4666-8666-666666666666';
+  sqlite.prepare("INSERT INTO projects (id,status,translations,experience_keys,created_at,updated_at) VALUES (?,'published',?,'[]','','')").run(otherId, JSON.stringify(translations));
+  sqlite.prepare("INSERT INTO media (id,project_id,object_key,content_type,created_at) VALUES (?,?,?,'image/png','')").run(foreignCover, otherId, 'foreign.png');
+  sqlite.prepare("INSERT INTO media (id,project_id,object_key,content_type,sort_order,created_at) VALUES (?,?,?,'image/png',1,'')").run(ownIcon, id, 'own-icon.png');
+  const localized = Object.fromEntries(['zh', 'en', 'ja', 'fr'].map(lang => [lang, {
+    ...translations[lang],
+    showcase: { cover_media_id: foreignCover, icon_media_id: ownIcon, tags: ['<script>'], stack: ['Python'], role: `Role ${lang}`, platform: `Platform ${lang}` },
+  }]));
+  sqlite.prepare("UPDATE projects SET status='published',translations=? WHERE id=?").run(JSON.stringify(localized), id);
+  for (const lang of ['zh', 'en', 'ja', 'fr']) {
+    const result = await worker.fetch(request(`/${lang}/experiences/`, cookie), env, {});
+    const html = await result.text();
+    assert.equal(result.status, 200);
+    assert.equal((html.match(/class="project-showcase"/g) || []).length, 2);
+    assert.ok(html.includes(`src="/media/${imageId}"`));
+    assert.ok(html.includes(`class="showcase-icon" src="/media/${ownIcon}"`));
+    assert.ok(!html.includes(`/media/${foreignCover}`));
+    assert.ok(html.includes(`href="/${lang}/projects/${id}/?from=work-ai_rd_lead"`));
+    assert.ok(html.includes(`Role ${lang}`));
+    assert.ok(html.includes(`Platform ${lang}`));
+    assert.ok(html.includes('&lt;script&gt;'));
+    assert.ok(html.includes(`Pending ${lang}`));
+  }
+  assert.equal((await worker.fetch(request('/zh/experiences/'), env, {})).status, 303);
+  const detail = await (await worker.fetch(request(`/zh/projects/${id}/`, cookie), env, {})).text();
+  assert.ok(!detail.includes(`/media/${ownIcon}`));
+  sqlite.prepare('DELETE FROM media WHERE project_id=?').run(id);
+  const noCover = await (await worker.fetch(request('/zh/experiences/', cookie), env, {})).text();
+  assert.ok(noCover.includes('showcase-cover-title'));
+  sqlite.prepare("UPDATE projects SET status='draft' WHERE id=?").run(id);
+  const draft = await (await worker.fetch(request('/zh/experiences/', cookie), env, {})).text();
+  assert.equal((draft.match(/class="project-showcase"/g) || []).length, 2);
+  assert.ok(!draft.includes('showcase-link'));
+  assert.ok(!draft.includes('Summary zh'));
+});
+
+test('all work groups preserve card order and scope with one static media query', async t => {
+  const { env, DB, sqlite } = fixture();
+  const cookie = await loginCookie(DB, 'guest');
+  const counts = [3, 5, 3, 4, 5, 2];
+  const expected = [];
+  for (const [group, experience] of experiences.entries()) {
+    const refs = [];
+    for (let index = 0; index < counts[group]; index++) {
+      const title = translationsTitle(`Card ${group}-${index}`);
+      const projectId = crypto.randomUUID();
+      const pending = group === 4 && index === 3;
+      refs.push({ title, project_id: pending ? id : projectId });
+      expected.push(title);
+      if (pending) continue;
+      const localized = Object.fromEntries(Object.keys(title).map(lang => [lang, {
+        title: title[lang], summary: `Summary ${group}-${index} ${lang}`,
+        showcase: { type: `Type ${lang}`, tags: ['Java'], note: group === 2 ? `Confidential ${lang}` : `Status ${lang}` },
+      }]));
+      sqlite.prepare("INSERT INTO projects (id,status,translations,experience_keys,created_at,updated_at) VALUES (?,'published',?,?, '', '')").run(projectId, JSON.stringify(localized), JSON.stringify([experience.key]));
+    }
+    sqlite.prepare('INSERT OR REPLACE INTO work_experiences (key, description, projects) VALUES (?, ?, ?)').run(experience.key, '{}', JSON.stringify(refs));
+  }
+  // A published reference belonging to another job must not expose its content or media.
+  sqlite.prepare("UPDATE projects SET status='published',translations=?,experience_keys='[]' WHERE id=?").run(JSON.stringify(translations), id);
+  const prepare = DB.prepare.bind(DB);
+  let mediaQueries = 0;
+  t.mock.method(DB, 'prepare', sql => {
+    if (sql.startsWith('SELECT id, project_id, content_type FROM media')) mediaQueries++;
+    return prepare(sql);
+  });
+  for (const lang of ['zh', 'en', 'ja', 'fr']) {
+    mediaQueries = 0;
+    const html = await (await worker.fetch(request(`/${lang}/experiences/`, cookie), env, {})).text();
+    assert.equal(mediaQueries, 1);
+    assert.equal((html.match(/class="project-showcase"/g) || []).length, 22);
+    assert.equal((html.match(/class="showcase-link"/g) || []).length, 21);
+    let previous = -1;
+    for (const title of expected) {
+      const position = html.indexOf(title[lang]);
+      assert.ok(position > previous);
+      previous = position;
+    }
+    assert.equal((html.match(new RegExp(`Confidential ${lang}`, 'g')) || []).length, 3);
+    assert.ok(!html.includes(`/media/${imageId}`));
+    assert.ok(!html.includes(`Summary ${lang}`));
+    assert.ok(!html.includes('projects/undefined'));
+  }
+});
+
+test('showcase slides preserve order and filter foreign, missing and animated media on list and detail', async () => {
+  const { env, DB, sqlite } = fixture();
+  const cookie = await loginCookie(DB, 'guest');
+  const otherId = crypto.randomUUID(), otherMedia = crypto.randomUUID(), gif = crypto.randomUUID(), second = crypto.randomUUID(), third = crypto.randomUUID();
+  sqlite.prepare("INSERT INTO projects (id,status,translations,experience_keys,created_at,updated_at) VALUES (?,'published',?,'[]','','')").run(otherId, JSON.stringify(translations));
+  for (const [mediaId, owner, type] of [[otherMedia, otherId, 'image/png'], [gif, id, 'image/gif'], [second, id, 'image/jpeg'], [third, id, 'image/webp']]) sqlite.prepare('INSERT INTO media (id,project_id,object_key,content_type,created_at) VALUES (?,?,?,?,?)').run(mediaId, owner, mediaId, type, '');
+  const localized = Object.fromEntries(['zh','en','ja','fr'].map(lang => [lang, { ...translations[lang], body: `## Section <${lang}>\nText <${lang}>`, showcase: { slides: [
+    { media_id: otherMedia, caption: 'foreign' }, { media_id: gif, caption: 'animated' }, { media_id: crypto.randomUUID(), caption: 'missing' },
+    { media_id: imageId, caption: `Screenshot <${lang}>` },
+    { media_id: third, caption: 'third media first' }, { media_id: second, caption: 'second media last' },
+  ] } }]));
+  sqlite.prepare("UPDATE projects SET status='published',translations=? WHERE id=?").run(JSON.stringify(localized), id);
+  for (const lang of ['zh','en','ja','fr']) for (const path of [`/${lang}/experiences/`, `/${lang}/projects/${id}/?from=work-ai_rd_lead`]) {
+    const html = await (await worker.fetch(request(path, cookie), env, {})).text();
+    assert.match(html, /data-carousel/);
+    assert.match(html, /src="\/showcase.js" defer/);
+    assert.ok(html.includes(`Screenshot &lt;${lang}&gt;`));
+    assert.ok(html.indexOf(`/media/${imageId}`) < html.indexOf(`/media/${third}`));
+    assert.ok(html.indexOf(`/media/${third}`) < html.indexOf(`/media/${second}`));
+    assert.equal((html.match(/data-slide hidden aria-hidden="true" inert/g) || []).length, 2);
+    assert.equal((html.match(/data-dot aria-label=/g) || []).length, 3);
+    for (const removed of ['data-prev', 'data-next', 'data-toggle', 'data-count', '<figcaption', 'carousel-original']) assert.ok(!html.includes(removed));
+    assert.ok(html.includes(`data-image-group="${id}" aria-haspopup="dialog" draggable="false"><img src="/media/${imageId}"`));
+    assert.match(html, /data-image-dialog/);
+    assert.match(html, /src="\/images.js" defer/);
+    if (!path.includes('experiences')) assert.ok(html.includes(`<h2>Section &lt;${lang}&gt;</h2><p>Text &lt;${lang}&gt;</p>`));
+    assert.ok(!html.includes(`/media/${otherMedia}`));
+    assert.ok(!html.includes('>foreign<'));
+    assert.ok(!html.includes('>missing<'));
+    assert.ok(!html.includes('>animated<'));
+    if (path.includes('experiences')) assert.ok(!html.includes(`/media/${gif}`));
+  }
+  assert.equal((await worker.fetch(request('/showcase.js'), env, {})).status, 200);
+  assert.equal((await worker.fetch(request(`/media/${imageId}`), env, {})).status, 303);
+});
+
 test('education timeline shows private details and only published linked projects in all languages', async () => {
   const { env, DB, sqlite } = fixture();
   const cookie = await loginCookie(DB, 'guest');
@@ -616,14 +742,15 @@ test('GIF modules appear once per project and keep media access protected', asyn
   const cookie = await loginCookie(DB, 'guest');
   for (const lang of ['zh', 'en', 'ja', 'fr']) {
     const html = await (await worker.fetch(request(`/${lang}/projects/${id}/`, cookie), env, {})).text();
-    assert.ok(html.includes(`<h2>Browse ${lang}</h2><a href="/media/${gifId}" target="_blank" rel="noopener"><img src="/media/${gifId}" alt="Browse ${lang}" loading="lazy"><span>${copy[lang].viewOriginal}</span></a>`));
+    assert.ok(html.includes(`<h2>Browse ${lang}</h2><a href="/media/${gifId}" data-image-group="${id}" aria-haspopup="dialog"><img src="/media/${gifId}" alt="Browse ${lang}" loading="lazy"></a>`));
     assert.equal((html.match(new RegExp(`/media/${gifId}`, 'g')) || []).length, 2);
     assert.ok(html.includes(`/media/${imageId}`));
   }
   const css = await (await worker.fetch(request('/style.css'), env, {})).text();
-  assert.match(css, /\.project-module\{max-width:720px/);
-  assert.match(css, /width:min\(100%,640px\)/);
+  assert.doesNotMatch(css, /aspect-ratio:16\/9/);
+  assert.match(css, /\.gallery img\{[^}]*object-fit:contain/);
   assert.equal((await worker.fetch(request(`/media/${gifId}`), env, {})).status, 303);
+  assert.equal((await worker.fetch(request('/images.js'), env, {})).headers.get('Content-Type'), 'text/javascript; charset=utf-8');
   assert.equal((await worker.fetch(request(`/media/${gifId}`, cookie), env, {})).headers.get('Content-Type'), 'image/gif');
 });
 
@@ -643,7 +770,7 @@ test('demo posters render once, escape captions and cannot reference another pro
     assert.ok(html.includes(copy[lang].demoPlay));
     assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
     assert.doesNotMatch(html, /class="gallery"/);
-    assert.match(html, /<dialog aria-labelledby="demo-title-0">/);
+    assert.match(html, /<dialog aria-labelledby="demo-title-0" data-original=/);
   }
   const script = await worker.fetch(request('/demos.js'), env, {});
   assert.equal(script.headers.get('Content-Type'), 'text/javascript; charset=utf-8');

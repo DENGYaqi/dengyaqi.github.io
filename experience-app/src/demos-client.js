@@ -12,7 +12,7 @@ export default String.raw`(() => {
     function show(active) {
       playing = active;
       const source = active ? section.dataset.demo : section.dataset.poster;
-      preview.src = source;
+      preview.src = dialog.open ? section.dataset.poster : source;
       if (dialog.open) enlarged.src = source;
       for (const button of buttons) {
         button.textContent = active ? section.dataset.stop : section.dataset.play;
@@ -21,6 +21,7 @@ export default String.raw`(() => {
     }
     const stop = () => { if (playing) show(false); };
     stops.push(stop);
+    document.addEventListener('image-viewer-open', event => { if (event.detail.dialog !== dialog) stop(); });
     for (const button of buttons) button.addEventListener('click', () => {
       const active = !playing;
       stops.forEach(stop => stop());
@@ -31,20 +32,27 @@ export default String.raw`(() => {
       stop();
       errors.forEach(error => { error.hidden = false; });
     });
-    section.querySelector('.demo-zoom').addEventListener('click', () => {
+    const open = () => {
+      const origin = document.activeElement;
       enlarged.src = preview.src;
       dialog.showModal();
-    });
+      dialog.dispatchEvent(new CustomEvent('image-open', { detail: { origin } }));
+      preview.src = section.dataset.poster;
+    };
+    section.querySelector('.demo-zoom').addEventListener('click', open);
+    section.querySelector('.demo-thumbnail').addEventListener('click', event => { event.preventDefault(); open(); });
     section.querySelector('.demo-close').addEventListener('click', () => dialog.close());
     size.addEventListener('click', () => {
       const original = dialog.classList.toggle('original-size');
       size.setAttribute('aria-pressed', String(original));
+      size.textContent = original ? dialog.dataset.fit : dialog.dataset.original;
     });
     dialog.addEventListener('close', () => {
       stop();
       enlarged.removeAttribute('src');
       dialog.classList.remove('original-size');
       size.setAttribute('aria-pressed', 'false');
+      size.textContent = dialog.dataset.original;
     });
     section.querySelectorAll('[data-demo-controls]').forEach(controls => { controls.hidden = false; });
   }

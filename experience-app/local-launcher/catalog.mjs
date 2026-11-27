@@ -14,7 +14,7 @@ export function exportCatalog(config) {
     if (expected ? kind !== expected : !['document','unavailable'].includes(kind)) throw new Error('catalog');
     if (kind === 'document' && !file_id) throw new Error('catalog');
     // Explicitly copy public fields; never serialize executable paths, environment or container data.
-    catalog[id] = {kind,note:Object.fromEntries(['zh','en','ja','fr'].map(lang=>[lang,note?.[lang]])),...(kind === 'document' ? {file_id} : {})};
+    catalog[id] = {kind,note:Object.fromEntries(['zh','en','ja','fr'].map(lang=>[lang,note?.[lang]])),...(kind === 'document' ? {file_id} : {}), ...(project.targets ? { targets: Object.keys(project.targets) } : {})};
     if (expected) enabled.push(id);
   }
   const json = JSON.stringify(catalog);

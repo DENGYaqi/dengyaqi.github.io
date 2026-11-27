@@ -5,7 +5,7 @@ export const copy = {
     demoPlay: '播放演示', demoStop: '停止演示', demoZoom: '放大查看', demoSize: '原始尺寸', demoClose: '关闭', demoError: '演示加载失败，请刷新页面或重新登录后重试。',
     site: '邓雅琪', projects: '项目展示', otherProjects: '其他项目', experiences: '工作经历', education: '教育经历', backToWork: '返回工作经历', backToEducation: '返回教育经历', educationEmpty: '教育经历资料尚未添加。', downloads: '学术报告下载', admin: '内容管理', back: '返回公开网站', logout: '退出登录',
     auth: { title: '登录查看项目', intro: '请输入我提供给你的访客账号和密码。', email: '账号（邮箱）', password: '密码', submit: '登录', failed: '账号或密码不正确。', limited: '尝试次数过多，请稍后再试。', accounts: '访客账号', create: '创建账号', initialPassword: '初始密码（仅显示这一次）', copyNow: '请现在复制并安全地发给访客。', enabled: '可用', disabled: '已停用', reset: '重置密码', disable: '停用', enable: '启用', noAccounts: '还没有访客账号。', accountExists: '这个账号已存在。' },
-    empty: '这里还没有已发布的项目。', experienceEmpty: '这段经历暂未关联已发布项目。', relatedProjects: '相关项目', pending: '待完善', degreeLabel: '学历：', studyModeLabel: '学习形式：', majorLabel: '专业：',
+    empty: '这里还没有已发布的项目。', experienceEmpty: '这段经历暂未关联已发布项目。', relatedProjects: '相关项目', pending: '资料待完善', degreeLabel: '学历：', studyModeLabel: '学习形式：', majorLabel: '专业：',
     open: '查看项目', allProjects: '全部项目', draft: '草稿', published: '已发布', new: '新建项目',
     edit: '编辑', save: '保存草稿', publish: '发布', unpublish: '撤回发布', remove: '删除项目',
     confirmRemove: '确定删除这个项目及其图片吗？', title: '标题', summary: '摘要', body: '项目详情',

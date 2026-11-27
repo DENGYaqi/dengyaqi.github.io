@@ -4,10 +4,12 @@ import style from './style.js';
 import { academicProjects, academicCopy, educationSources } from './academic-projects.js';
 import glossaryClient from './glossary-client.js';
 import demosClient from './demos-client.js';
+import showcaseClient from './showcase-client.js';
+import imagesClient from './images-client.js';
 import launchClient from './launch-client.js';
 import { handleLaunch, launchPanel } from './launch.js';
 import { launchCopy } from './launch-copy.js';
-import { handleLocalLaunch, localEnabled, localLaunchPanel } from './local-launch.js';
+import { handleLocalLaunch, localEnabled, localLaunchPanel, localCatalog } from './local-launch.js';
 import localLaunchClient from './local-launch-client.js';
 import { clearLoginAttempts, createSession, expiredCookie, formToken, hashPassword, newPassword, normalizeEmail, rateLimited, revokeSession, safeNext, sessionFromRequest, validCsrf, validFormToken, verifyPassword } from './auth.js';
 
@@ -46,11 +48,16 @@ function languageMenu(lang, hrefFor) {
   const options = languages.map(code => `<a href="${url(hrefFor(code))}" lang="${code}"${code === lang ? ' class="active" aria-current="page"' : ''}>${languageLabels[code][1]}</a>`).join('');
   return `<details class="language-menu"><summary aria-label="${copy[lang].switchLanguage}">${languageLabels[lang][0]}</summary><div class="language-options">${options}</div></details>`;
 }
+const imageFitLabels = { zh: '适应窗口', en: 'Fit to window', ja: '画面に合わせる', fr: 'Adapter à la fenêtre' };
 function page(lang, title, body, admin = false, path = `/${lang}/projects/`, token = '') {
   const c = copy[lang];
+  const hasImages = body.includes('data-image-group=') || body.includes('data-demo=');
+  const fit = imageFitLabels[lang];
+  const imageError = { zh: '图片加载失败，请刷新或重新登录后重试。', en: 'Image unavailable. Refresh or sign in again.', ja: '画像を読み込めません。再読み込みまたは再ログインしてください。', fr: 'Image indisponible. Actualisez ou reconnectez-vous.' }[lang];
+  const viewer = hasImages ? `<dialog class="image-viewer" data-image-dialog data-original="${c.demoSize}" data-fit="${fit}" aria-label="${c.demoZoom}"><div class="image-toolbar"><button type="button" data-image-size aria-pressed="false">${c.demoSize}</button><button type="button" data-image-close autofocus>${c.demoClose}</button></div><p data-image-error role="status" hidden>${imageError}</p><div class="image-viewport" data-image-viewport tabindex="0"><img alt="" draggable="false"></div><div class="carousel-dots" data-image-dots></div></dialog><script src="/images.js" defer></script>` : '';
   const langs = languageMenu(lang, code => path.replace(/^\/(zh|en|ja|fr)\//, `/${code}/`));
   const logoutForm = token ? `<form method="post" action="/${lang}/logout/">${hiddenCsrf(token)}<button class="nav-logout" type="submit">${c.logout}</button></form>` : '';
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${escapeHtml(title)} · ${c.site}</title><link rel="stylesheet" href="/style.css"></head><body><header><strong>${c.site}<span class="dot">.</span></strong><nav aria-label="${c.projects}"><a href="/${lang}/experiences/">${c.experiences}</a><a href="/${lang}/projects/education/">${c.education}</a><a href="/${lang}/projects/">${c.otherProjects}</a>${admin ? `<a href="/${lang}/admin/accounts/">${c.auth.accounts}</a><a href="/${lang}/admin/requests/">${requestsCopy[lang].adminTitle}</a><a href="/${lang}/admin/runtime-grants/">${launchCopy[lang].grants}</a>` : ''}<a href="${publicOrigin}/${lang}/about/">${c.back}</a>${logoutForm}</nav><div class="language" aria-label="${c.switchLanguage}">${langs}</div></header><main>${body}</main><footer>${c.site} · ${c.projects}</footer></body></html>`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${escapeHtml(title)} · ${c.site}</title><link rel="stylesheet" href="/style.css"></head><body><header><strong>${c.site}<span class="dot">.</span></strong><nav aria-label="${c.projects}"><a href="/${lang}/experiences/">${c.experiences}</a><a href="/${lang}/projects/education/">${c.education}</a><a href="/${lang}/projects/">${c.otherProjects}</a>${admin ? `<a href="/${lang}/admin/accounts/">${c.auth.accounts}</a><a href="/${lang}/admin/requests/">${requestsCopy[lang].adminTitle}</a><a href="/${lang}/admin/runtime-grants/">${launchCopy[lang].grants}</a>` : ''}<a href="${publicOrigin}/${lang}/about/">${c.back}</a>${logoutForm}</nav><div class="language" aria-label="${c.switchLanguage}">${langs}</div></header><main>${body}</main>${viewer}<footer>${c.site} · ${c.projects}</footer></body></html>`;
 }
 
 const requestsCopy = {
@@ -112,7 +119,10 @@ function cards(items, lang) {
   return `<div class="grid other-projects">${items.map(item => `<a class="card other-project-card" href="/${lang}/projects/${url(item.id)}/"><div class="eyebrow">${c.open} →</div><h2>${escapeHtml(titleOf(item, lang))}</h2><p>${escapeHtml(tr(item, lang).summary)}</p></a>`).join('')}</div>`;
 }
 function prettyBody(text) {
-  return String(text || '').split(/\n\s*\n/).filter(Boolean).map(part => `<p>${escapeHtml(part)}</p>`).join('');
+  return String(text || '').split(/\n\s*\n/).filter(Boolean).map(part => {
+    const heading = part.match(/^## ([^\n]+)\n/);
+    return `${heading ? `<h2>${escapeHtml(heading[1])}</h2>` : ''}<p>${escapeHtml(heading ? part.slice(heading[0].length) : part)}</p>`;
+  }).join('');
 }
 
 function externalLink(href, label, className = '') {
@@ -145,19 +155,72 @@ async function workTimeline(db, lang) {
   const c = copy[lang];
   const details = await workEntries(db);
   const published = new Map((await projects(db)).map(item => [item.id, item]));
+  const featured = [...new Set(experiences.flatMap(item => (details.get(item.key)?.projects || []).filter(ref => published.get(ref.project_id)?.experience_keys.includes(item.key)).map(ref => ref.project_id)))];
+  const media = featured.length ? (await db.prepare(`SELECT id, project_id, content_type FROM media WHERE project_id IN (${featured.map(() => '?').join(',')}) AND content_type IN ('image/png','image/jpeg','image/webp') ORDER BY sort_order, created_at, id`).bind(...featured).all()).results : [];
   const cards = experiences.map(item => {
     const content = details.get(item.key);
     const description = content?.description?.[lang] || item.summary[lang] || item.summary.zh;
     const date = typeof item.date === 'object' ? item.date[lang] || item.date.zh : item.date;
     const tags = (item.tags || []).map(tag => `<span class="work-tag">${escapeHtml(tag)}</span>`).join('');
-    const projectList = (content?.projects || []).map(project => {
-      const linked = published.get(project.project_id)?.experience_keys.includes(item.key);
-      const title = escapeHtml(project.title[lang] || project.title.zh);
-      return `<li>${linked ? `<a href="/${lang}/projects/${url(project.project_id)}/?from=work-${url(item.key)}">${title}<span>${c.open} →</span></a>` : `<div>${title}<span class="work-pending">${c.pending}</span></div>`}</li>`;
+    const showcases = (content?.projects || []).map(ref => {
+      const linked = published.get(ref.project_id);
+      return workProjectShowcase(linked?.experience_keys.includes(item.key) ? linked : null, media, item, lang, ref);
     }).join('');
-    return `<article id="work-${url(item.key)}" class="work-timeline-item"><div class="work-timeline-card"><div class="work-heading"><div><h2>${escapeHtml(experienceName(item, lang))}</h2><p class="work-company">${escapeHtml(item.company[lang] || item.company.zh)}</p></div><span class="work-date">${escapeHtml(date)}</span></div><p class="work-description">${escapeHtml(description)}</p><div class="work-tags">${tags}</div>${projectList ? `<div class="work-projects"><h3>${c.relatedProjects}</h3><ul>${projectList}</ul></div>` : ''}</div></article>`;
+    return `<article id="work-${url(item.key)}" class="work-timeline-item"><div class="work-timeline-card"><div class="work-heading"><div><h2>${escapeHtml(experienceName(item, lang))}</h2><p class="work-company">${escapeHtml(item.company[lang] || item.company.zh)}</p></div><span class="work-date">${escapeHtml(date)}</span></div><p class="work-description">${escapeHtml(description)}</p><div class="work-tags">${tags}</div></div>${showcases ? `<section class="work-showcases" aria-label="${c.relatedProjects}">${showcases}</section>` : ''}</article>`;
   }).join('');
-  return `<div class="work-hero"><span class="work-label">EXPERIENCE</span><h1>${c.experiences}</h1></div><section class="work-timeline" aria-label="${c.experiences}">${cards}</section>`;
+  return `<div class="work-hero"><span class="work-label">EXPERIENCE</span><h1>${c.experiences}</h1></div><section class="work-timeline" aria-label="${c.experiences}">${cards}</section>${cards.includes('data-carousel') ? '<script src="/showcase.js" defer></script>' : ''}`;
+}
+
+function showcaseSlides(project, media, lang) {
+  const slides = tr(project, lang).showcase?.slides;
+  return (Array.isArray(slides) ? slides : []).filter(slide => media.some(photo => photo.id === slide.media_id && photo.project_id === project.id && ['image/png', 'image/jpeg', 'image/webp'].includes(photo.content_type)));
+}
+
+function showcaseCarousel(slides, lang, title, projectId) {
+  if (!slides.length) return '';
+  const label = { zh: '项目截图', en: 'Project screenshots', ja: 'プロジェクト画像', fr: 'Captures du projet' }[lang];
+  const pause = { zh: '切换图片并暂停轮播', en: 'Select image and pause slideshow', ja: '画像を選択して自動再生を停止', fr: 'Choisir une image et arrêter le diaporama' }[lang];
+  return `<section class="showcase-carousel" data-carousel aria-label="${escapeHtml(title)} · ${label}"><div class="carousel-window"><div class="carousel-track" data-track>${slides.map((slide, index) => `<figure data-slide${index ? ' hidden aria-hidden="true" inert' : ''}><a href="/media/${url(slide.media_id)}" data-image-group="${url(projectId)}" aria-haspopup="dialog" draggable="false"><img src="/media/${url(slide.media_id)}" alt="${escapeHtml(slide.caption || title)}" loading="lazy" decoding="async" draggable="false"></a></figure>`).join('')}</div></div><div class="carousel-dots" data-controls hidden>${slides.map((_, index) => `<button type="button" data-dot aria-label="${label} ${index + 1} · ${pause}" aria-current="${index === 0}"></button>`).join('')}</div></section>`;
+}
+
+function workProjectShowcase(project, media, experience, lang, ref) {
+  const t = project ? tr(project, lang) : {}, c = copy[lang];
+  const presentation = t.showcase || {};
+  const photos = media.filter(photo => photo.project_id === project?.id);
+  const icon = photos.find(photo => photo.id === presentation.icon_media_id);
+  const preferred = presentation.cover_media_id || (Array.isArray(t.modules) ? t.modules.find(module => module.poster_id)?.poster_id : null);
+  const cover = photos.find(photo => photo.id === preferred) || photos.find(photo => photo !== icon);
+  const title = t.title || ref.title?.[lang] || ref.title?.zh || c.noTitle;
+  const href = project ? `/${lang}/projects/${url(project.id)}/?from=work-${url(experience.key)}` : '';
+  const date = typeof experience.date === 'object' ? experience.date[lang] || experience.date.zh : experience.date;
+  const tags = (Array.isArray(presentation.tags) ? presentation.tags : []).map(tag => `<span>${escapeHtml(tag)}</span>`).join('');
+  const facts = [presentation.type, presentation.platform, date, presentation.role].filter(Boolean).map(value => `<li>${escapeHtml(value)}</li>`).join('');
+  const stack = Array.isArray(presentation.stack) && presentation.stack.length ? `<p class="showcase-stack">${presentation.stack.map(escapeHtml).join(' · ')}</p>` : '';
+  const body = presentation.description || String(t.body || '').split(/\n\s*\n/)[0];
+  const slides = project ? showcaseSlides(project, photos, lang) : [];
+  return `<article class="project-showcase">
+    ${slides.length ? `<div class="showcase-cover">${showcaseCarousel(slides, lang, title, project.id)}</div>` : `<${cover || href ? `a href="${cover ? `/media/${url(cover.id)}` : href}"${cover ? ` data-image-group="${url(project.id)}" aria-haspopup="dialog"` : ''} aria-label="${escapeHtml(title)}"` : 'div'} class="showcase-cover${cover ? '' : ' showcase-intro'}">
+      ${cover ? `<img src="/media/${url(cover.id)}" alt="${escapeHtml(title)}" loading="lazy" decoding="async">` : `${presentation.type ? `<span class="showcase-intro-type">${escapeHtml(presentation.type)}</span>` : ''}<span class="showcase-cover-title">${escapeHtml(title)}</span>${tags ? `<span class="showcase-tags">${tags}</span>` : ''}`}
+      ${presentation.cover_caption ? `<span class="showcase-cover-caption">${escapeHtml(presentation.cover_caption)}</span>` : ''}
+    </${cover || href ? 'a' : 'div'}>`}
+    <div class="showcase-content">
+      <div class="showcase-heading">
+        ${icon ? `<img class="showcase-icon" src="/media/${url(icon.id)}" alt="" width="64" height="64" loading="lazy">` : ''}
+        <div class="showcase-title">
+          <h3>${href ? `<a href="${href}">${escapeHtml(title)}</a>` : escapeHtml(title)}</h3>
+          <div class="showcase-tags">${tags}</div>
+        </div>
+      </div>
+      <div class="showcase-body">
+        <ul class="showcase-facts">${facts}</ul>
+        ${stack}
+        <p class="showcase-summary">${escapeHtml(t.summary || c.pending)}</p>
+        ${body ? `<p class="showcase-description">${escapeHtml(body)}</p>` : ''}
+        ${presentation.note ? `<p class="showcase-note">${escapeHtml(presentation.note)}</p>` : ''}
+        ${href ? `<a class="showcase-link" href="${href}">${escapeHtml(c.open)} <span aria-hidden="true">→</span></a>` : ''}
+      </div>
+    </div>
+  </article>`;
 }
 
 async function educationTimeline(db, lang) {
@@ -303,20 +366,22 @@ async function handleGet(env, lang, path, admin, token, source, session) {
     const linked = workLinks.map(link => `<a class="tag" href="${link.href}">${escapeHtml(link.label)}</a>`).join('') + educationLinks.map(link => educationSources[link.key]?.url ? externalLink(educationSources[link.key].url, link.label, 'tag education-source') : `<a class="tag" href="${link.href}">${escapeHtml(link.label)}</a>`).join('');
     const photosById = new Map(photos.map(photo => [photo.id, photo]));
     const modules = (Array.isArray(t.modules) ? t.modules : []).filter(module => photosById.get(module.media_id)?.content_type === 'image/gif');
-    const local = localEnabled(env, session);
+    const local = localEnabled(env, session) || (env.LOCAL_LAUNCH_ENABLED === 'true' && Boolean(localCatalog(env)[item.id]?.targets));
     const launch = local ? localLaunchPanel(item.id, session, lang, env) : await launchPanel(env, item.id, session, lang);
     const moduleIds = new Set(modules.map(module => module.media_id));
     const demonstrations = modules.map((module, index) => {
       const poster = photosById.get(module.poster_id);
-      if (!poster || !['image/png', 'image/jpeg', 'image/webp'].includes(poster.content_type)) return `<section class="project-module"><h2>${escapeHtml(module.title)}</h2><a href="/media/${url(module.media_id)}" target="_blank" rel="noopener"><img src="/media/${url(module.media_id)}" alt="${escapeHtml(module.title)}" loading="lazy"><span>${escapeHtml(c.viewOriginal)}</span></a></section>`;
+      if (!poster || !['image/png', 'image/jpeg', 'image/webp'].includes(poster.content_type)) return `<section class="project-module"><h2>${escapeHtml(module.title)}</h2><a href="/media/${url(module.media_id)}" data-image-group="${url(item.id)}" aria-haspopup="dialog"><img src="/media/${url(module.media_id)}" alt="${escapeHtml(module.title)}" loading="lazy"></a></section>`;
       moduleIds.add(poster.id);
       const gifUrl = `/media/${url(module.media_id)}`, posterUrl = `/media/${url(poster.id)}`, title = escapeHtml(module.title);
       const play = `<button type="button" class="demo-play" aria-pressed="false">${c.demoPlay}</button>`;
       const error = `<p class="demo-error notice error" role="status" hidden>${c.demoError}</p>`;
-      return `<section class="project-module" data-demo="${gifUrl}" data-poster="${posterUrl}" data-play="${c.demoPlay}" data-stop="${c.demoStop}"><h2 id="demo-title-${index}">${title}</h2>${module.caption ? `<p class="demo-caption">${escapeHtml(module.caption)}</p>` : ''}<img class="demo-preview" src="${posterUrl}" alt="${title}" loading="lazy"><div class="actions" data-demo-controls hidden>${play}<button type="button" class="demo-zoom secondary" aria-haspopup="dialog">${c.demoZoom}</button></div>${error}<a class="demo-original" href="${gifUrl}" target="_blank" rel="noopener">${c.viewOriginal}</a><dialog aria-labelledby="demo-title-${index}"><div class="actions">${play}<button type="button" class="demo-size secondary" aria-pressed="false">${c.demoSize}</button><button type="button" class="demo-close secondary">${c.demoClose}</button></div>${error}<div class="demo-viewport"><img alt="${title}"></div></dialog></section>`;
+      return `<section class="project-module" data-demo="${gifUrl}" data-poster="${posterUrl}" data-play="${c.demoPlay}" data-stop="${c.demoStop}"><h2 id="demo-title-${index}">${title}</h2>${module.caption ? `<p class="demo-caption">${escapeHtml(module.caption)}</p>` : ''}<a class="demo-thumbnail" href="${gifUrl}" aria-haspopup="dialog"><img class="demo-preview" src="${posterUrl}" alt="${title}" loading="lazy"></a><div class="actions" data-demo-controls hidden>${play}<button type="button" class="demo-zoom secondary" aria-haspopup="dialog">${c.demoZoom}</button></div>${error}<dialog aria-labelledby="demo-title-${index}" data-original="${c.demoSize}" data-fit="${imageFitLabels[lang]}"><div class="actions">${play}<button type="button" class="demo-size secondary" aria-pressed="false">${c.demoSize}</button><button type="button" class="demo-close secondary">${c.demoClose}</button></div>${error}<div class="demo-viewport" tabindex="0"><img alt="${title}"></div></dialog></section>`;
     }).join('');
-    const otherPhotos = photos.filter(photo => !moduleIds.has(photo.id));
-    const gallery = otherPhotos.length ? `<h2>${c.photos}</h2><div class="gallery">${otherPhotos.map(photo => `<a href="/media/${url(photo.id)}"><img src="/media/${url(photo.id)}" alt="${escapeHtml(t.title)}" loading="lazy"></a>`).join('')}</div>` : '';
+    const slides = showcaseSlides(item, photos, lang);
+    const carousel = showcaseCarousel(slides, lang, t.title || c.noTitle, item.id);
+    const otherPhotos = photos.filter(photo => !moduleIds.has(photo.id) && photo.id !== t.showcase?.icon_media_id && !slides.some(slide => slide.media_id === photo.id));
+    const gallery = otherPhotos.length ? `<h2>${c.photos}</h2><div class="gallery">${otherPhotos.map(photo => `<a href="/media/${url(photo.id)}" data-image-group="${url(item.id)}" aria-haspopup="dialog"><img src="/media/${url(photo.id)}" alt="${escapeHtml(t.title)}" loading="lazy"></a>`).join('')}</div>` : '';
     const downloads = files.length && !academicProjects[item.id]?.hideDownloads ? `<section><h2>${c.downloads}</h2><ul>${files.map(file => `<li><a href="/files/${url(file.id)}">${escapeHtml(file.download_name)}</a></li>`).join('')}</ul></section>` : '';
     const selectedWork = source?.startsWith('work-') && workLinks.find(link => link.key === source.slice(5));
     const selectedEducation = source?.startsWith('education-') && educationLinks.find(link => link.key === source.slice(10));
@@ -327,7 +392,7 @@ async function handleGet(env, lang, path, admin, token, source, session) {
     const back = `<nav class="detail-back" aria-label="${c.projects}">${backLink}</nav>`;
     const topBack = `<nav class="detail-back detail-back-top" aria-label="${c.projects}">${backLink}${item.status === 'draft' ? `<span class="tag">${c.draft}</span>` : ''}</nav>`;
     const currentPath = selectedWork || selectedEducation ? `${path}?from=${source}` : path;
-    return response(page(lang, t.title || c.noTitle, `${topBack}<h1>${escapeHtml(t.title || c.noTitle)}</h1><p class="lead">${escapeHtml(t.summary)}</p><div>${linked}</div>${academicDetails(item.id, lang)}<section class="prose" data-glossary-url="/${lang}/projects/${url(item.id)}/glossary/">${prettyBody(t.body)}</section>${demonstrations}${local ? '<script src="/local-launch.js" defer></script>' : ''}${gallery}${downloads}${launch}${back}<script src="/glossary.js" defer></script>${modules.some(module => module.poster_id) ? '<script src="/demos.js" defer></script>' : ''}`, admin, currentPath, token));
+    return response(page(lang, t.title || c.noTitle, `${topBack}<h1>${escapeHtml(t.title || c.noTitle)}</h1><p class="lead">${escapeHtml(t.summary)}</p><div>${linked}</div>${carousel}${academicDetails(item.id, lang)}<section class="prose" data-glossary-url="/${lang}/projects/${url(item.id)}/glossary/">${prettyBody(t.body)}</section>${demonstrations}${local ? '<script src="/local-launch.js" defer></script>' : ''}${gallery}${downloads}${launch}${back}<script src="/glossary.js" defer></script>${carousel ? '<script src="/showcase.js" defer></script>' : ''}${modules.some(module => module.poster_id) ? '<script src="/demos.js" defer></script>' : ''}`, admin, currentPath, token));
   }
   if (path === `/${lang}/admin/requests/` || path === `/${lang}/admin/accounts/`) {
     if (!admin) return message(lang, c.adminOnly, 403);
@@ -344,6 +409,8 @@ export default {
       if (request.method === 'GET' && path === '/style.css') return response(style, 200, 'text/css; charset=utf-8');
       if (request.method === 'GET' && path === '/glossary.js') return response(glossaryClient, 200, 'text/javascript; charset=utf-8');
       if (request.method === 'GET' && path === '/demos.js') return response(demosClient, 200, 'text/javascript; charset=utf-8');
+      if (request.method === 'GET' && path === '/showcase.js') return response(showcaseClient, 200, 'text/javascript; charset=utf-8');
+      if (request.method === 'GET' && path === '/images.js') return response(imagesClient, 200, 'text/javascript; charset=utf-8');
       if (request.method === 'GET' && path === '/launch.js') return response(launchClient, 200, 'text/javascript; charset=utf-8');
       if (request.method === 'GET' && path === '/local-launch.js') return response(localLaunchClient, 200, 'text/javascript; charset=utf-8');
       if (request.method === 'GET' && path === '/robots.txt') return response('User-agent: *\nDisallow: /\n', 200, 'text/plain; charset=utf-8');
@@ -417,6 +484,7 @@ export default {
         try { form = await anonymousForm(request); } catch { return response('Bad request', 400, 'text/plain; charset=utf-8'); }
         if (!validCsrf(session, form.get('csrf'))) return message(lang, copy[lang].csrf, 403, session.csrf_token);
         await revokeSession(env.DB, session);
+        if (form.has('next')) return redirect(`/${lang}/login/?next=${encodeURIComponent(safeNext(form.get('next'), lang))}`, expiredCookie(request));
         return redirect(`${publicOrigin}/${lang}/about/`, expiredCookie(request));
       }
       if (!session) {

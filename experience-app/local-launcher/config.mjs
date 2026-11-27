@@ -1,6 +1,7 @@
 import { isAbsolute } from 'node:path';
 import { createHash } from 'node:crypto';
 import { uuidPattern, publicOrigin } from '../src/runtime-shared.js';
+import { localTargets } from '../src/local-ticket.js';
 
 export function localUrl(value) {
   const url = new URL(value);
@@ -26,8 +27,17 @@ export function validateConfig(config) {
   for (const [id, project] of Object.entries(config.projects)) {
     if (!uuidPattern.test(id) || typeof project.title !== 'string' || project.title.length > 160 || !['docker','open','native','sample','android','unavailable'].includes(project.mode)) throw new Error('config');
     if (project.reason && (typeof project.reason !== 'object' || Object.entries(project.reason).some(([lang, text]) => !['zh','en','ja','fr'].includes(lang) || typeof text !== 'string' || text.length > 600))) throw new Error('config');
+    if (project.targets !== undefined && (project.mode !== 'docker' || !project.targets || Array.isArray(project.targets) || Object.keys(project.targets).sort().join(',') !== localTargets.join(',') || project.readiness_program || project.open_url || project.health_urls)) throw new Error('config');
+    for (const destination of project.targets ? Object.values(project.targets) : [project]) {
+      if (!destination || typeof destination !== 'object' || Array.isArray(destination)) throw new Error('config');
+      if (project.targets && Object.keys(destination).some(key => !['open_url','health_urls','readiness_program'].includes(key))) throw new Error('config');
+      if (destination.readiness_program) {
+        if (project.mode !== 'docker' || destination.readiness_program.env_file) throw new Error('config');
+        validateProgram(destination.readiness_program);
+      }
+    }
     if (project.mode === 'unavailable') continue;
-    if (!Number.isInteger(project.timeout_seconds) || project.timeout_seconds < 5 || project.timeout_seconds > 180) throw new Error('config');
+    if (!Number.isInteger(project.timeout_seconds) || project.timeout_seconds < 5 || project.timeout_seconds > (project.mode === 'docker' ? 600 : 180)) throw new Error('config');
     if (['native','sample'].includes(project.mode)) {
       if (!Array.isArray(project.programs) || !project.programs.length || project.programs.length > 3 || (project.mode === 'sample' && project.programs.length !== 1)) throw new Error('config');
       project.programs.forEach(validateProgram);
@@ -45,9 +55,11 @@ export function validateConfig(config) {
       if (project.open_url || project.health_urls) throw new Error('config');
       continue;
     }
-    localUrl(project.open_url);
-    if (!Array.isArray(project.health_urls) || !project.health_urls.length || project.health_urls.length > 8 || !Number.isInteger(project.timeout_seconds) || project.timeout_seconds < 5 || project.timeout_seconds > 180) throw new Error('config');
-    project.health_urls.forEach(localUrl);
+    for (const destination of project.targets ? Object.values(project.targets) : [project]) {
+      localUrl(destination.open_url);
+      if (!Array.isArray(destination.health_urls) || !destination.health_urls.length || destination.health_urls.length > 8) throw new Error('config');
+      destination.health_urls.forEach(localUrl);
+    }
     if (project.mode === 'docker') {
       if (!Array.isArray(project.containers) || !project.containers.length || project.containers.length > 20 || new Set(project.containers.map(item => item.id)).size !== project.containers.length) throw new Error('config');
       for (const item of project.containers) if (!/^[0-9a-f]{64}$/.test(item.id) || !/^[0-9a-f]{64}$/.test(item.fingerprint)) throw new Error('config');

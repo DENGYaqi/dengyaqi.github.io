@@ -61,3 +61,34 @@ const runtimeCopy = {
   }
 };
 for (const lang of Object.keys(runtimeCopy)) Object.assign(localCopy[lang], runtimeCopy[lang]);
+const readinessCopy = {
+  zh: { model_missing: '本机没有已登记的问答模型，请核对现有模型。', model_mismatch: '本机问答模型版本与登记不一致，请核验后更新配置。', model_unavailable: '本机模型服务不可用，请检查服务状态。', model_timeout: '本机模型加载超时，请稍后重试。', embedding_missing: '本机向量模型未就绪，请检查现有模型卷。' },
+  en: { model_missing: 'The registered local chat model is missing.', model_mismatch: 'The local chat model differs from its registered version.', model_unavailable: 'The local model service is unavailable.', model_timeout: 'The local model took too long to load. Try again later.', embedding_missing: 'The existing embedding model volume is not ready.' },
+  ja: { model_missing: '登録済みのローカル問答モデルが見つかりません。', model_mismatch: 'ローカルモデルが登録済みの版と一致しません。', model_unavailable: 'ローカルモデルサービスを利用できません。', model_timeout: 'モデルの読み込みがタイムアウトしました。後で再試行してください。', embedding_missing: '既存のベクトルモデルを確認してください。' },
+  fr: { model_missing: 'Le modèle local enregistré est introuvable.', model_mismatch: 'Le modèle local ne correspond pas à la version enregistrée.', model_unavailable: 'Le service de modèle local est indisponible.', model_timeout: 'Le chargement du modèle a expiré. Réessayez plus tard.', embedding_missing: 'Le volume du modèle vectoriel existant n’est pas prêt.' },
+};
+for (const lang of Object.keys(readinessCopy)) Object.assign(localCopy[lang], readinessCopy[lang]);
+const targetCopy = {
+  zh: { targets: { admin:'启动本地管理端', chat:'启动本地聊天端' }, targetsReady:'选择要启动的本地页面。', refreshLinks:'重新准备启动链接', directHelp:'点击按钮会请求打开本机启动器；首次使用请确认浏览器提示。已运行的服务会复用。', sent:'已请求打开本机启动器，请确认浏览器提示并查看启动进度。' },
+  en: { targets: { admin:'Launch local administration', chat:'Launch local chat' }, targetsReady:'Choose the local page to launch.', refreshLinks:'Prepare launch links again', directHelp:'Click a button to open the local launcher. Confirm the browser prompt on first use. Running services are reused.', sent:'Local launcher requested. Confirm the browser prompt and check launch progress.' },
+  ja: { targets: { admin:'ローカル管理画面を起動', chat:'ローカルチャットを起動' }, targetsReady:'起動するローカル画面を選択してください。', refreshLinks:'起動リンクを再準備', directHelp:'ボタンで本機の起動ツールを開きます。初回はブラウザーの確認に対応してください。実行中のサービスは再利用します。', sent:'起動ツールを要求しました。ブラウザーの確認と起動状況をご確認ください。' },
+  fr: { targets: { admin:'Lancer l’administration locale', chat:'Lancer le chat local' }, targetsReady:'Choisissez la page locale à lancer.', refreshLinks:'Préparer à nouveau les liens', directHelp:'Cliquez pour ouvrir le lanceur local. Confirmez la demande du navigateur à la première utilisation. Les services actifs sont réutilisés.', sent:'Ouverture du lanceur demandée. Confirmez dans le navigateur et consultez la progression.' },
+};
+for (const lang of Object.keys(targetCopy)) {
+  const { sent, ...copy } = targetCopy[lang];
+  Object.assign(localCopy[lang], copy, { targetSent:sent });
+}
+const accountCopy = {
+  zh: { adminRequired:'当前登录的是访客账号。本机启动需要管理员账号，请切换账号后再启动。', switchAccount:'切换管理员账号' },
+  en: { adminRequired:'You are signed in as a visitor. Local launch requires an administrator. Switch accounts to continue.', switchAccount:'Switch to an administrator account' },
+  ja: { adminRequired:'現在は閲覧者アカウントです。本機での起動には管理者アカウントが必要です。アカウントを切り替えてください。', switchAccount:'管理者アカウントに切り替える' },
+  fr: { adminRequired:'Vous êtes connecté en tant que visiteur. Le lancement local nécessite un administrateur. Changez de compte pour continuer.', switchAccount:'Utiliser un compte administrateur' },
+};
+for (const lang of Object.keys(accountCopy)) Object.assign(localCopy[lang], accountCopy[lang]);
+const queueCopy = {
+  zh: { queued:'正在等待另一个本机启动任务完成，随后自动继续。', verifying:'正在核验本机服务，已运行的服务会直接复用。' },
+  en: { queued:'Waiting for another local launch. This request will continue automatically.', verifying:'Verifying local services. Running services will be reused.' },
+  ja: { queued:'別のローカル起動処理を待っています。完了後に自動で続行します。', verifying:'ローカルサービスを確認中です。実行中のサービスは再利用します。' },
+  fr: { queued:'En attente d’un autre lancement local. Cette demande continuera automatiquement.', verifying:'Vérification des services locaux. Les services actifs seront réutilisés.' },
+};
+for (const lang of Object.keys(queueCopy)) Object.assign(localCopy[lang], queueCopy[lang]);
