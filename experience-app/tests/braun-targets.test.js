@@ -42,6 +42,7 @@ test('admin pages render two localized entry points; visitors see an account pro
   for(const lang of ['zh','en','ja','fr']) {
     const html=await (await f.call(`/${lang}/projects/${projectId}/`,{},'owner')).text();
     assert.match(html,/data-local-targets=/);
+    assert.match(html,new RegExp(`<a class="button" data-local-setup href="/${lang}/local-launch/setup/">${localCopy[lang].setup}</a></div><p role="status"`));
     for(const target of ['admin','chat']) {assert.ok(html.includes(localCopy[lang].targets[target]));assert.match(html,new RegExp(`data-local-target="${target}"`));}
     assert.doesNotMatch(html,/127\.0\.0\.1|3010|3011|readiness_program|private_key/);
   }
@@ -63,7 +64,8 @@ test('switching accounts revokes only the current session and returns to local s
   const response=await f.post('/zh/logout/',{next:`/zh/projects/${projectId}/`});
   assert.equal(response.status,303);assert.equal(response.headers.get('Location'),`/zh/login/?next=${encodeURIComponent(`/zh/projects/${projectId}/`)}`);
   assert.match(response.headers.get('Set-Cookie'),/Max-Age=0/);
-  assert.equal((await f.call(`/zh/projects/${projectId}/`)).status,303);
+  assert.equal((await f.call(`/zh/projects/${projectId}/`)).status,404);
+  assert.equal((await f.call(`/api/projects/${projectId}/runtime`)).status,401);
   assert.equal((await f.call(`/zh/projects/${projectId}/`,{},'owner')).status,200);
   const malicious=await f.post('/zh/logout/',{next:'https://foreign.example/'},'other');
   assert.equal(malicious.headers.get('Location'),'/zh/login/?next=%2Fzh%2Fprojects%2F');

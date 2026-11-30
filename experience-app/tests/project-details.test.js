@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {runInNewContext} from 'node:vm';
+import {runtimeFixture,projectId} from './runtime-fixture.mjs';
+import {localLaunchPanel} from '../src/local-launch.js';
+import detailsClient from '../src/project-details-client.js';
+import localClient from '../src/local-launch-client.js';
+
+test('public case studies preserve administrator launch controls, escape text and reject foreign media',async()=>{
+  const f=await runtimeFixture(),own=crypto.randomUUID(),foreign=crypto.randomUUID(),other=crypto.randomUUID();
+  f.addProject(other,'other');
+  f.sqlite.prepare('INSERT INTO media VALUES(?,?,?,?,?,?)').run(own,projectId,'own.webp','image/webp',0,'');
+  f.sqlite.prepare('INSERT INTO media VALUES(?,?,?,?,?,?)').run(foreign,other,'foreign.webp','image/webp',0,'');
+  Object.assign(f.env,{LOCAL_LAUNCH_ENABLED:'true',LOCAL_LAUNCH_PROJECT_IDS:JSON.stringify([projectId]),LOCAL_LAUNCH_CATALOG:JSON.stringify({[projectId]:{kind:'web',targets:['admin','chat'],note:{zh:'说明',en:'Note',ja:'説明',fr:'Note'}}})});
+  const translations=Object.fromEntries(['zh','en','ja','fr'].map(lang=>[lang,{title:`Project ${lang}`,summary:'Old summary',body:'Old body',showcase:{type:'Web',platform:'PC',role:'Lead',stack:['Python']},detail:{intro:'<script>unsafe</script>',sections:[{title:'My work',text:'Built the application',media_ids:[own,foreign,own]}],scope:'Demonstration data'}}]));
+  f.sqlite.prepare('UPDATE projects SET translations=? WHERE id=?').run(JSON.stringify(translations),projectId);
+  for(const lang of ['zh','en','ja','fr']){
+    const path=`/${lang}/projects/${projectId}/`;
+    const visitor=await f.call(path,{},null);
+    assert.equal(visitor.status,200);
+    assert.doesNotMatch(await visitor.text(),/Old body|data-local-target=|data-local-launch=|name="csrf"|\/logout\//);
+    const result=await f.call(path,{},'owner'),html=await result.text();
+    assert.equal(result.headers.get('Cache-Control'),'private, no-store');
+    assert.match(result.headers.get('Content-Security-Policy'),/frame-ancestors 'none'/);
+    assert.match(html,/data-project-article/);assert.match(html,/&lt;script&gt;unsafe&lt;\/script&gt;/);
+    assert.doesNotMatch(html,/Old summary|Old body|foreign.webp/);
+    assert.equal((html.match(new RegExp(`src="/media/${own}"`,'g'))||[]).length,1);
+    assert.ok(!html.includes(`/media/${foreign}`));
+    const launch=localLaunchPanel(projectId,f.sessions.owner,lang,f.env);
+    const explanation='<div class="project-launch-note"><p>Demonstration data</p></div>';
+    assert.ok(html.includes(launch.replace('</p>', () => '</p>'+explanation)));
+    assert.doesNotMatch(html,/project-scope|<aside/);
+    assert.equal((html.match(/Demonstration data/g)||[]).length,1);
+    assert.ok(html.indexOf(explanation)<html.indexOf('data-local-target="admin"'));
+    assert.match(html,/data-project-dialog="setup"/);
+    assert.equal((html.match(/src="\/local-launch.js"/g)||[]).length,1);
+    const setup=await f.call(`/${lang}/local-launch/setup/`,{},'owner');
+    assert.equal(setup.status,200);assert.match(await setup.text(),/data-setup-article/);
+    assert.equal((await f.call(`/${lang}/local-launch/setup/`)).status,403);
+    const list=await(await f.call(`/${lang}/projects/`,{},'owner')).text();
+    assert.match(list,/data-project-detail/);assert.match(list,/data-project-dialog/);
+    assert.match(list,/data-project-close[^>]*><span aria-hidden="true">×<\/span>/);
+    assert.doesNotMatch(list,/data-image-size|data-image-dots|image-toolbar/);
+    assert.equal((list.match(/ data-project-detail>/g)||[]).length,2,'Only migrated projects open the modal');
+    assert.match(list,/src="\/project-details.js"/);assert.match(list,/src="\/local-launch.js"/);
+  }
+  f.sqlite.prepare("UPDATE projects SET status='draft' WHERE id=?").run(projectId);
+  assert.equal((await f.call(`/zh/projects/${projectId}/`)).status,404);
+  assert.equal((await f.call(`/zh/projects/${projectId}/`,{},'owner')).status,200);
+});
+
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+test('all five confidential cards have disabled translated buttons and no detail or notice links',async()=>{
+  const f=await runtimeFixture();
+  const ids=['996a48dd-8852-4f7c-bd5b-0e36b8d9ac39','295ed9f8-e686-470a-a8f8-b74762f079ce','d2755fa2-c2e9-4436-af47-460f29b575d8','72bd06d1-33dc-42c4-a6dc-f2befb8bc4cd','de6f9d07-4e77-4954-b941-e5ff6de00141'];
+  const translations=note=>JSON.stringify(Object.fromEntries(['zh','en','ja','fr'].map(lang=>[lang,{title:`Project ${lang}`,summary:'Summary',body:'Description',showcase:{note}}])));
+  f.sqlite.prepare('UPDATE projects SET translations=? WHERE id=?').run(translations('Remove status note'),projectId);
+  for(const id of ids)f.sqlite.prepare("INSERT INTO projects (id,status,sort_order,translations,experience_keys,education_keys,created_at,updated_at) VALUES (?,'published',0,?,'[]','[]','','')").run(id,translations('保密项目，不提供启动'));
+  for(const lang of ['zh','en','ja','fr']){
+    const html=await(await f.call(`/${lang}/projects/`)).text();
+    assert.doesNotMatch(html,/showcase-note|Remove status note|保密项目，不提供启动/);
+    const label={zh:'保密项目',en:'Confidential project',ja:'機密プロジェクト',fr:'Projet confidentiel'}[lang];
+    assert.equal((html.match(new RegExp(`<button class="showcase-link" type="button" disabled>${label}</button>`,'g'))||[]).length,5);
+    for(const id of ids)assert.ok(!html.includes(`/${lang}/projects/${id}/`));
+    assert.ok(html.includes(`/${lang}/projects/${projectId}/`));
+  }
+});
+class Element extends EventTarget {
+  dataset={};children=[];attributes={};hidden=false;isConnected=true;
+  setAttribute(k,v){this.attributes[k]=v;}
+  replaceChildren(){this.children=[];}
+  append(child){this.children.push(child);}
+  focus(){this.focused=true;}
+  showModal(){this.open=true;}
+  close(){this.open=false;this.dispatchEvent(new Event('close'));}
+  emit(type,props={}){const e=new Event(type,{cancelable:true});for(const [key,value]of Object.entries(props))Object.defineProperty(e,key,{value});this.dispatchEvent(e);return e;}
+  getBoundingClientRect(){return{left:20,right:900,top:20,bottom:700};}
+}
+test('detail modal loads only its article, handles failures and stale requests, restores origin and scroll',async()=>{
+  const doc=new Element(),dialog=new Element(),content=new Element(),status=new Element(),fallback=new Element(),close=new Element();
+  dialog.dataset={loading:'Loading',error:'Error'};
+  dialog.querySelector=s=>({'[data-project-content]':content,'[role=status]':status,'[data-project-fallback]':fallback,'[data-project-close]':close})[s];
+  doc.querySelectorAll=()=>[dialog];doc.importNode=x=>x;
+  let restored,loaded=0;const pending=[],win={scrollX:0,scrollY:850,scrollTo:(...args)=>restored=args};
+  doc.addEventListener('project-detail-loaded',()=>loaded++);
+  class Parser{parseFromString(text){return{querySelector:()=>text==='good'?{dataset:{title:'Project'}}:null};}}
+  runInNewContext(detailsClient,{document:doc,window:win,location:{origin:'https://portal.example.com'},fetch:(url,options)=>new Promise(resolve=>pending.push({resolve,options})),DOMParser:Parser,URL,Event,CustomEvent,AbortController,AbortSignal});
+  const link=new Element();link.href=`https://portal.example.com/zh/projects/${projectId}/`;link.closest=()=>link;
+  doc.emit('click',{target:link,ctrlKey:true});assert.equal(pending.length,0);
+  doc.emit('click',{target:link});assert.ok(dialog.open);assert.ok(close.focused);assert.equal(status.textContent,'Loading');
+  const result=text=>({ok:true,url:link.href,text:async()=>text});
+  pending[0].resolve(result('good'));await flush();assert.equal(content.children.length,1);assert.equal(loaded,1);assert.ok(status.hidden);
+  close.emit('click');assert.ok(!dialog.open);assert.equal(content.children.length,0);assert.ok(link.focused);assert.deepEqual(restored,[0,850]);
+  doc.emit('click',{target:link});pending[1].resolve(result('login'));await flush();assert.equal(status.textContent,'Error');assert.ok(!fallback.hidden);dialog.close();
+  doc.emit('click',{target:link});dialog.close();doc.emit('click',{target:link});
+  pending[2].resolve(result('good'));await flush();assert.equal(content.children.length,0);
+  pending[3].resolve(result('good'));await flush();assert.equal(content.children.length,1);
+  dialog.emit('click',{target:dialog,clientX:0,clientY:0});assert.ok(!dialog.open);
+});
+
+test('setup opens above project details, preserves the project and fails closed on denied access',async()=>{
+  const doc=new Element(),dialogs=['project','setup'].map(kind=>{
+    const d=new Element();d.dataset={projectDialog:kind,loading:'Loading',error:'Error'};
+    d.controls=Object.fromEntries(['[data-project-content]','[role=status]','[data-project-fallback]','[data-project-close]'].map(key=>[key,new Element()]));
+    d.querySelector=key=>d.controls[key];return d;
+  });
+  doc.querySelectorAll=()=>dialogs;doc.importNode=x=>x;
+  const pending=[];
+  class Parser{parseFromString(kind){return{querySelector:selector=>selector===(kind==='setup'?'[data-setup-article]':'[data-project-article]')?{dataset:{title:kind}}:null};}}
+  runInNewContext(detailsClient,{document:doc,window:{scrollX:0,scrollY:700,scrollTo(){}},location:{origin:'https://portal.example.com'},fetch:(url)=>new Promise(resolve=>pending.push({url,resolve})),DOMParser:Parser,URL,Event,CustomEvent,AbortController,AbortSignal});
+  const link=(selector,path)=>{const l=new Element();l.href='https://portal.example.com'+path;l.closest=s=>s===selector?l:null;return l;};
+  const project=link('[data-project-detail]',`/zh/projects/${projectId}/`),setup=link('[data-local-setup]','/zh/local-launch/setup/');
+  doc.emit('click',{target:project});pending[0].resolve({ok:true,url:project.href,text:async()=>'project'});await flush();
+  dialogs[0].scrollTop=420;
+  doc.emit('click',{target:setup});pending[1].resolve({ok:true,url:setup.href,text:async()=>'setup'});await flush();
+  assert.ok(dialogs.every(d=>d.open));assert.equal(dialogs[1].attributes['aria-label'],'setup');
+  dialogs[1].controls['[data-project-close]'].emit('click');
+  assert.ok(dialogs[0].open);assert.equal(dialogs[0].scrollTop,420);assert.equal(dialogs[0].controls['[data-project-content]'].children.length,1);assert.ok(setup.focused);
+  doc.emit('click',{target:setup});pending[2].resolve({ok:false,url:setup.href,text:async()=>'denied'});await flush();
+  assert.equal(dialogs[1].controls['[role=status]'].textContent,'Error');assert.ok(!dialogs[1].controls['[data-project-fallback]'].hidden);assert.ok(dialogs[0].open);
+});
+
+test('launch controls initialize on modal load and stop refreshing after the modal is removed',async()=>{
+  const doc=new Element(),events=[],timers=[];doc.hidden=false;doc.querySelectorAll=()=>[];
+  const status={},retry=new Element(),links=['admin','chat'].map(target=>{
+    const l=new Element();l.dataset.localTarget=target;l.removeAttribute=k=>delete l[k];l.getAttribute=k=>l.attributes[k];return l;
+  });
+  const panel={dataset:{localTargets:'/api/local',csrf:'test',lang:'zh',working:'Working',ready:'Ready'},querySelector:s=>s==='[role=status]'?status:retry,querySelectorAll:()=>links};
+  const root={querySelectorAll:s=>s==='[data-local-launch]'?[]:[panel]};
+  runInNewContext(localClient,{document:doc,fetch:async(_url,options)=>{events.push(options);return Response.json({uri:'yaqi-local://launch?ticket=a.b.c',expires_at:Math.floor(Date.now()/1000)+60});},URLSearchParams,Date,AbortSignal,setTimeout:(fn,ms)=>{const timer={fn,ms};timers.push(timer);return timer;},clearTimeout:t=>{if(t)t.cleared=true;}});
+  assert.equal(events.length,0);doc.emit('project-detail-loaded',{detail:{root}});await flush();assert.equal(events.length,2);assert.equal(status.textContent,'Ready');
+  doc.emit('project-detail-closed',{detail:{root}});assert.ok(timers.every(t=>t.cleared));assert.equal(panel.dataset.disposed,'true');
+  doc.emit('visibilitychange');await flush();assert.equal(events.length,2);assert.ok(links.every(l=>!l.href));
+});

@@ -1,25 +1,67 @@
-# Work project card expansion — local verification
+# 项目详情弹窗验收
 
-Date: 2026-11-21
+final result: passed
 
-final result: blocked
+2026-11-30 正式发布核对：已发布线上版本 2a35f755-a780-4f25-a9c5-43b1a61df2fc；156 项测试和两项构建检查通过，264 项正式域名检查通过。31 个项目展示内容与 93 张新增图片已同步，旧上传保留，账号和授权记录数量未变。以下为各实施阶段记录，当前发布状态以本条为准。
 
-## Implemented scope
+2026-11-30 游客公开浏览：未登录用户可直接进入三类项目列表及已整理的非保密详情；顶部只有工作经历、教育经历、其他项目、返回主页，四语同步，返回主页指向博客对应语言首页。管理员登录后的导航、账号审核和启动权限保持原样；匿名页面不输出账号与启动控件。公开媒体按当前展示引用、项目归属、发布状态与静态图片类型筛选；五个保密详情、旧上传、草稿、GIF 和学术附件仍受访问限制。浏览器以独立 localhost 入口核对无登录游客的三个分类、禾彩详情弹窗和截图放大；真实原登录会话未退出或修改。156 项完整测试通过，最终首页链接的 39 项相关回归通过，Worker dry-run 通过。仅本地实施，未提交、推送或部署，未修改线上 D1/R2。
 
-The existing Hecai card layout now renders all six work groups in their original order: 3, 5, 3, 4, 5 and 2 cards (22 total). The title-only Lefagou reference has a pending card without a detail button. Static project-owned images are used in the list; existing GIFs remain on details. The two Yseop covers were extracted from existing local GIFs. Confidential risk projects are labelled “保密项目，不提供启动”.
+简历入口：仅修改用户指定的桌面简历副本，将“完整简历”改为“项目展示”并新增线上项目站工作经历入口链接。保留修改前副本备份；两页渲染人工核对通过，解包验证只改正文 XML 和超链接关系，正本 SHA-256 保持不变。没有替换网站现有 PDF。
 
-Local D1 backup and content export: `D:/project-demos/showcase-all-20261121/`.
+2026-11-30 保密卡片最终调整：安利 LightAI、飞利浦、一站式策略研发平台 I 期、行业风险管理平台、风险策略平台统一删除独立保密提示，卡片动作改为灰色原生禁用按钮“保密项目”；标题不再链接到详情。浏览器核对五个项目按钮均为 disabled、背景均为 rgb(59,59,59)、无标题详情链接、无独立提示文字。四语与普通项目回归测试通过。此项替代前述保留普通保密提示文字的处理。
 
-## Completed checks
+2026-11-30 首次配置弹窗补齐：所有配置按钮接入独立的上层原生弹窗，复用详情弹窗的加载、错误、关闭和焦点恢复机制。配置说明由原有管理员受保护路由提供，保留正常链接作为无脚本和加载失败的后备入口。关闭配置弹窗不移除下层项目详情；普通启动与贝朗双入口均适用。
 
-- 115 automated tests passed, including four-language card counts, ordering, a single batched static-media query, pending references, foreign work associations, draft protection and cross-project media filtering.
-- Worker and demo-gateway dry-run builds passed without publishing.
-- Authenticated live HTTP checks passed for all four languages: 22 cards per language, 21 detail buttons, all 84 detail return paths, all list media, and anonymous login redirection.
-- Compared the local database with the backup: original titles, summaries, bodies and GIF associations are preserved; Hecai translations are unchanged.
-- Source retains the existing responsive breakpoint for stacked image/text layout and wraps long titles, tags and status text.
+本次浏览器验收使用仅含虚构项目及测试账号的内存测试站，验证两层弹窗同时打开、网址不变、Esc/叉只关闭配置说明并把焦点还给入口；截图为证据目录中的 `首次配置-弹窗.jpg`。测试站已停止，真实项目站未改动任何账号或权限，未启动业务服务。四语及权限测试通过；完整 154 项测试与构建 dry-run 通过。
 
-## Blocked visual checks
+2026-11-30 首次配置按钮调整：单入口和贝朗双入口的“首次配置说明”均移入同一按钮行，复用启动按钮的橙色样式及可换行布局；单入口签名完成后的重试链接仍保留在同一行。四语言布局标记及启动逻辑的 43 项相关测试通过。本次未改动启动权限与配置页面地址。
 
-The selected in-app browser repeatedly failed before navigation with a browser control timeout (`Emulation.setFocusEmulationEnabled`). Its new tab remained at `about:blank`. A visible preview attempt also failed. No current desktop or 390px screenshot was captured, no authenticated browser tab was retained, and rendered overflow/typography checks are not claimed as passed. HTTP and build checks do not replace visual acceptance.
+2026-11-30 卡片状态提示移除：三类项目列表共用的卡片渲染不再输出状态提示框及其文字，移除对应样式。三个保密项目仅保留无边框的普通保密标识。浏览器确认工作经历列表的提示框数量为 0，沉浸式开发的状态提示已移除，保密标识仍有 3 条；41 项相关测试通过。
 
-The local development server was restarted after an expired Wrangler temporary bundle prevented responses. It now serves `http://127.0.0.1:8788/zh/experiences/` successfully. Browser visual acceptance remains required before considering the full delivery verified. No push or deployment was performed.
+2026-11-30 说明区域调整：所有项目共用渲染器移除独立“展示说明”方框与标题，将原说明文字作为普通段落放到启动区域的介绍后。浏览器确认旧方框数量为 0，新文字位于启动区域内，无背景或边框；四语启动控件结构、文字转义与位置由相关 40 项测试验证，启动功能未修改。
+
+2026-11-30 交互简化复核：项目详情和图片放大均使用单个叉关闭。详情隐藏可见滚动条，保留原生滚动；图片放大只显示当前图片，移除原始尺寸、图片圆点和切图行为。浏览器确认详情可滚动，图片查看器只有一个按钮，Esc 返回详情并保留位置。相关 42 项测试通过。
+
+## 对照来源与范围
+
+- 参考交互：<https://portfolio.awayne.me/>，已实际打开首个“查看详情”，阅读正文并捕获弹窗；同时参考用户提供的暗色截图。
+- 实现：<http://127.0.0.1:8799/zh/experiences/#work-ai_rd_lead>。
+- 证据目录：`C:/Users/噔噔/.codex/.chatgpt-projects/g-p-6ad6e000ddd88191b9743c5c6c34c729/output/项目详情重构/`。
+- 来源图：`参考站弹窗.jpg`；实现图：`弹窗-桌面.jpg`；同一输入中的并排对照：`参考与本地对照.jpg`；标题与图标细节：`标题细节对照.png`。
+- 双方桌面视口与截图均为 1280 × 720，CSS 像素与截图像素 1:1，无密度缩放。状态均为首个项目详情打开、正文起始位置。
+- 手机视口与截图为 390 × 844，证据 `弹窗-手机.jpg`。临时视口设置已恢复。
+- 复用本站橙色、暗色背景和已选项目封面、图标；参考的是弹窗与图文组织方式，不复制对方项目内容、业绩或品牌。
+
+## 修复与复核记录
+
+1. [P2，已修复] 首轮关闭按钮的浮动压缩了正文容器，导致封面右侧留空。移除浮动，使用置顶按钮的普通流布局；复核正文与弹窗可用宽度均为 1167px。首轮证据 `弹窗-首轮桌面.jpg`，修复后为 `弹窗-桌面.jpg`。
+2. [P2，已修复] 手机端根滚动条预留空间使弹窗多出右侧空隙。手机弹窗使用视口宽度，并在开启时取消根滚动条预留；复核弹窗外宽 390px，等于视口，无横向溢出，关闭按钮可见。
+3. 正文第一张真实截图提前到简介之后，后续截图与对应章节穿插；生成封面仅用于顶部视觉，不作为实现截图。
+
+## 五项视觉核对
+
+- 字体与层级：沿用本站字体及中文回退；标题、章节、说明文字层级清楚，手机端可换行。标题细节已和参考图一起查看，保留本站较大的项目标题。
+- 间距与结构：桌面大弹窗、遮罩、顶部封面与居中图标标题，正文有独立滚动区域；手机为全屏。正文段落和截图之间保留阅读间距，长内容不挤压关闭按钮。
+- 颜色与状态：暗色表面、灰色正文、橙色章节沿用本站风格；加载、错误、焦点和禁用状态可区分。来源站本次捕获为浅色正文，本站按用户给出的暗色方向实现。
+- 图片：复用已选封面与图标；正文只引用本项目拥有的静态截图，并按原比例显示、支持放大。39 张正文截图分布于 21 个项目，其中 35 张从现存演示提取，4 张为原有截图。无可用截图的 10 个项目不使用虚构界面填补。
+- 文案：31 个项目的中文详情按目标、个人工作、实现和适用的协作内容整理；其他三种语言迁移现有译文到新结构。禾彩的 4,000 条线索及相对提升 25% 明确为目标，Yseop 词库网站为独立开发。保密项目不展示内部资料或新增启动能力。
+
+## 交互与权限
+
+- 浏览器实际打开禾彩、贝朗、Yseop 详情；核对正文和截图加载。
+- 实际打开截图查看器，Esc 只关闭最上层图片；返回详情后焦点回到截图入口。
+- Esc 和关闭按钮可关闭详情；返回原“查看详情”入口并恢复原窗口位置，实测 `[0, 731]`。
+- 原生 dialog 提供焦点约束；关闭按钮有可读名称，点击区域超过 44px，正文图片有说明文字。
+- 贝朗访客态仍显示管理端、聊天端两个禁用入口和切换管理员提示，沿用原权限。测试另验证管理员启动面板 HTML 完整复用，以及动态初始化和关闭后的定时任务清理。
+- 关闭弹窗会取消待加载请求、移除正文并清理启动链接刷新；错误时保留正常项目页面入口。超时、登录页返回和过期请求竞态由可运行测试覆盖。
+- 四语 124 个详情响应已逐一检查：项目媒体归属、去重、旧卡片内容不变；原媒体和其他内容表保留。
+- 原有登录、私有媒体、无缓存策略、CSRF 与禁止嵌入策略保留。未启用 iframe，也未执行抓取脚本。
+- 浏览器错误日志检查为空。152 项测试通过，Worker 与网关 dry-run 通过，差异空白检查通过。
+
+## 测试边界与后续
+
+- 未执行本机外部应用启动；本次保留并测试入口行为，不以此声称重新完成业务问答验收。
+- 31 个项目未全部逐页人工浏览；已完成全量响应检查和三类代表项目的实际弹窗检查。
+- 不补写缺乏依据的团队人数、商业效果或保密内容。
+- 无未处理的 P0/P1/P2。后续可按用户补充的脱敏素材，继续丰富缺少截图的项目。
+- 仅本地实施；未提交、推送、部署或修改远端存储。

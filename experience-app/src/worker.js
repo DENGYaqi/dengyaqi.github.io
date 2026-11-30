@@ -5,17 +5,20 @@ import { academicProjects, academicCopy, educationSources } from './academic-pro
 import glossaryClient from './glossary-client.js';
 import demosClient from './demos-client.js';
 import showcaseClient from './showcase-client.js';
+import projectDetailsClient from './project-details-client.js';
 import imagesClient from './images-client.js';
 import launchClient from './launch-client.js';
 import { handleLaunch, launchPanel } from './launch.js';
 import { launchCopy } from './launch-copy.js';
 import { handleLocalLaunch, localEnabled, localLaunchPanel, localCatalog } from './local-launch.js';
 import localLaunchClient from './local-launch-client.js';
+import { localCopy } from './local-launch-copy.js';
 import { clearLoginAttempts, createSession, expiredCookie, formToken, hashPassword, newPassword, normalizeEmail, rateLimited, revokeSession, safeNext, sessionFromRequest, validCsrf, validFormToken, verifyPassword } from './auth.js';
 
 const MAX_ANONYMOUS_FORM_BYTES = 16 * 1024;
 const ID = '[0-9a-f-]{36}';
 const publicOrigin = 'https://dengyaqi.github.io';
+const confidentialProjectIds = new Set(['996a48dd-8852-4f7c-bd5b-0e36b8d9ac39', '295ed9f8-e686-470a-a8f8-b74762f079ce', 'd2755fa2-c2e9-4436-af47-460f29b575d8', '72bd06d1-33dc-42c4-a6dc-f2befb8bc4cd', 'de6f9d07-4e77-4954-b941-e5ff6de00141']);
 const headers = {
   'Cache-Control': 'private, no-store',
   'Content-Security-Policy': `default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self' ${publicOrigin}; base-uri 'none'; frame-ancestors 'none'`,
@@ -49,15 +52,23 @@ function languageMenu(lang, hrefFor) {
   return `<details class="language-menu"><summary aria-label="${copy[lang].switchLanguage}">${languageLabels[lang][0]}</summary><div class="language-options">${options}</div></details>`;
 }
 const imageFitLabels = { zh: '适应窗口', en: 'Fit to window', ja: '画面に合わせる', fr: 'Adapter à la fenêtre' };
+const detailCopy = {
+  zh: { loading: '正在打开项目详情…', error: '详情暂时无法加载，请重试或重新登录。', fallback: '打开项目页面', close: '关闭项目详情', screenshots: '界面与流程', image: '点击查看完整截图', demo: '查看操作演示', scope: '展示说明' },
+  en: { loading: 'Opening project details…', error: 'Details could not load. Try again or sign in again.', fallback: 'Open project page', close: 'Close project details', screenshots: 'Screens and workflow', image: 'View full screenshot', demo: 'View demonstration', scope: 'About this demonstration' },
+  ja: { loading: '詳細を読み込み中…', error: '詳細を読み込めません。再試行または再ログインしてください。', fallback: 'プロジェクトページを開く', close: '詳細を閉じる', screenshots: '画面と操作の流れ', image: '画像を拡大', demo: '操作デモを見る', scope: '展示について' },
+  fr: { loading: 'Ouverture du projet…', error: 'Impossible de charger les détails. Réessayez ou reconnectez-vous.', fallback: 'Ouvrir la page du projet', close: 'Fermer les détails', screenshots: 'Écrans et parcours', image: 'Agrandir la capture', demo: 'Voir la démonstration', scope: 'À propos de la démonstration' },
+};
 function page(lang, title, body, admin = false, path = `/${lang}/projects/`, token = '') {
   const c = copy[lang];
-  const hasImages = body.includes('data-image-group=') || body.includes('data-demo=');
-  const fit = imageFitLabels[lang];
+  const hasDetails = body.includes('data-project-detail') || body.includes('data-local-setup');
+  const hasImages = hasDetails || body.includes('data-image-group=') || body.includes('data-demo=');
+  const d = detailCopy[lang];
+  const detailDialog = hasDetails ? ['project','setup'].map(kind => `<dialog class="project-dialog${kind === 'setup' ? ' setup-dialog' : ''}" data-project-dialog="${kind}" data-loading="${d.loading}" data-error="${d.error}" aria-label="${kind === 'setup' ? localCopy[lang].setup : c.projects}"><button type="button" class="project-close" data-project-close autofocus aria-label="${kind === 'setup' ? c.demoClose : d.close}"><span aria-hidden="true">×</span></button><p class="project-load" role="status" aria-live="polite"></p><a class="project-load" data-project-fallback hidden>${kind === 'setup' ? localCopy[lang].setup : d.fallback}</a><div data-project-content></div></dialog>`).join('') + '<script src="/project-details.js" defer></script>' + (body.includes('src="/local-launch.js"') ? '' : '<script src="/local-launch.js" defer></script>') : '';
   const imageError = { zh: '图片加载失败，请刷新或重新登录后重试。', en: 'Image unavailable. Refresh or sign in again.', ja: '画像を読み込めません。再読み込みまたは再ログインしてください。', fr: 'Image indisponible. Actualisez ou reconnectez-vous.' }[lang];
-  const viewer = hasImages ? `<dialog class="image-viewer" data-image-dialog data-original="${c.demoSize}" data-fit="${fit}" aria-label="${c.demoZoom}"><div class="image-toolbar"><button type="button" data-image-size aria-pressed="false">${c.demoSize}</button><button type="button" data-image-close autofocus>${c.demoClose}</button></div><p data-image-error role="status" hidden>${imageError}</p><div class="image-viewport" data-image-viewport tabindex="0"><img alt="" draggable="false"></div><div class="carousel-dots" data-image-dots></div></dialog><script src="/images.js" defer></script>` : '';
+  const viewer = hasImages ? `<dialog class="image-viewer" data-image-dialog aria-label="${c.demoZoom}"><button type="button" class="image-close" data-image-close autofocus aria-label="${c.demoClose}"><span aria-hidden="true">×</span></button><p data-image-error role="status" hidden>${imageError}</p><div class="image-viewport" data-image-viewport tabindex="0"><img alt="" draggable="false"></div></dialog><script src="/images.js" defer></script>` : '';
   const langs = languageMenu(lang, code => path.replace(/^\/(zh|en|ja|fr)\//, `/${code}/`));
   const logoutForm = token ? `<form method="post" action="/${lang}/logout/">${hiddenCsrf(token)}<button class="nav-logout" type="submit">${c.logout}</button></form>` : '';
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${escapeHtml(title)} · ${c.site}</title><link rel="stylesheet" href="/style.css"></head><body><header><strong>${c.site}<span class="dot">.</span></strong><nav aria-label="${c.projects}"><a href="/${lang}/experiences/">${c.experiences}</a><a href="/${lang}/projects/education/">${c.education}</a><a href="/${lang}/projects/">${c.otherProjects}</a>${admin ? `<a href="/${lang}/admin/accounts/">${c.auth.accounts}</a><a href="/${lang}/admin/requests/">${requestsCopy[lang].adminTitle}</a><a href="/${lang}/admin/runtime-grants/">${launchCopy[lang].grants}</a>` : ''}<a href="${publicOrigin}/${lang}/about/">${c.back}</a>${logoutForm}</nav><div class="language" aria-label="${c.switchLanguage}">${langs}</div></header><main>${body}</main>${viewer}<footer>${c.site} · ${c.projects}</footer></body></html>`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${escapeHtml(title)} · ${c.site}</title><link rel="stylesheet" href="/style.css"></head><body><header><strong>${c.site}<span class="dot">.</span></strong><nav aria-label="${c.projects}"><a href="/${lang}/experiences/">${c.experiences}</a><a href="/${lang}/projects/education/">${c.education}</a><a href="/${lang}/projects/">${c.otherProjects}</a>${admin ? `<a href="/${lang}/admin/accounts/">${c.auth.accounts}</a><a href="/${lang}/admin/requests/">${requestsCopy[lang].adminTitle}</a><a href="/${lang}/admin/runtime-grants/">${launchCopy[lang].grants}</a>` : ''}<a href="${publicOrigin}/${lang}/">${c.back}</a>${logoutForm}</nav><div class="language" aria-label="${c.switchLanguage}">${langs}</div></header><main>${body}</main>${detailDialog}${viewer}<footer>${c.site} · ${c.projects}</footer></body></html>`;
 }
 
 const requestsCopy = {
@@ -70,13 +81,13 @@ const requestsCopy = {
 function loginPage(lang, next, csrf, error = '') {
   const c = copy[lang], a = c.auth;
   const languagesNav = languageMenu(lang, code => `/${code}/login/?next=${encodeURIComponent(next.replace(/^\/(zh|en|ja|fr)\//, `/${code}/`))}`);
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${a.title} · ${c.site}</title><link rel="stylesheet" href="/style.css"></head><body class="login-page"><header><strong>${c.site}<span class="dot">.</span></strong><div class="language">${languagesNav}</div></header><main><div class="login-panel"><p class="eyebrow">${c.projects}</p><h1>${a.title}</h1><p class="muted">${a.intro}</p>${error ? `<div class="notice error" role="alert">${escapeHtml(error)}</div>` : ''}<form method="post" action="/${lang}/login/"><input type="hidden" name="next" value="${url(next)}">${hiddenCsrf(csrf)}<div class="field"><label for="email">${a.email}</label><input id="email" name="email" type="email" autocomplete="username" maxlength="254" required></div><div class="field"><label for="password">${a.password}</label><input id="password" name="password" type="password" autocomplete="current-password" required></div><button type="submit">${a.submit}</button></form><p><a href="/${lang}/request-access/?next=${encodeURIComponent(next)}">${requestsCopy[lang].link}</a></p><p><a href="${publicOrigin}/${lang}/about/">← ${c.back}</a></p></div></main></body></html>`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${a.title} · ${c.site}</title><link rel="stylesheet" href="/style.css"></head><body class="login-page"><header><strong>${c.site}<span class="dot">.</span></strong><div class="language">${languagesNav}</div></header><main><div class="login-panel"><p class="eyebrow">${c.projects}</p><h1>${a.title}</h1><p class="muted">${a.intro}</p>${error ? `<div class="notice error" role="alert">${escapeHtml(error)}</div>` : ''}<form method="post" action="/${lang}/login/"><input type="hidden" name="next" value="${url(next)}">${hiddenCsrf(csrf)}<div class="field"><label for="email">${a.email}</label><input id="email" name="email" type="email" autocomplete="username" maxlength="254" required></div><div class="field"><label for="password">${a.password}</label><input id="password" name="password" type="password" autocomplete="current-password" required></div><button type="submit">${a.submit}</button></form><p><a href="/${lang}/request-access/?next=${encodeURIComponent(next)}">${requestsCopy[lang].link}</a></p><p><a href="${publicOrigin}/${lang}/">← ${c.back}</a></p></div></main></body></html>`;
 }
 
 function requestPage(lang, next, csrf, error = '', done = false) {
   const c = copy[lang], a = requestsCopy[lang];
   const languagesNav = languageMenu(lang, code => `/${code}/request-access/?next=${encodeURIComponent(next.replace(/^\/(zh|en|ja|fr)\//, `/${code}/`))}`);
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${a.title} · ${c.site}</title><link rel="stylesheet" href="/style.css"></head><body class="login-page"><header><strong>${c.site}<span class="dot">.</span></strong><div class="language">${languagesNav}</div></header><main><div class="login-panel"><p class="eyebrow">${c.projects}</p><h1>${a.title}</h1><p class="muted">${a.intro}</p>${error ? `<div class="notice error" role="alert">${escapeHtml(error)}</div>` : ''}${done ? `<div class="notice" role="status">${a.received}</div>` : `<form method="post" action="/${lang}/request-access/"><input type="hidden" name="next" value="${url(next)}">${hiddenCsrf(csrf)}<div class="field"><label for="email">${c.auth.email}</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" required></div><div class="field"><label for="reason">${a.reason}</label><textarea id="reason" name="reason" maxlength="1000" required></textarea></div><button type="submit">${a.send}</button></form>`}<p><a href="/${lang}/login/?next=${encodeURIComponent(next)}">← ${a.backLogin}</a></p><p><a href="${publicOrigin}/${lang}/about/">← ${c.back}</a></p></div></main></body></html>`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${a.title} · ${c.site}</title><link rel="stylesheet" href="/style.css"></head><body class="login-page"><header><strong>${c.site}<span class="dot">.</span></strong><div class="language">${languagesNav}</div></header><main><div class="login-panel"><p class="eyebrow">${c.projects}</p><h1>${a.title}</h1><p class="muted">${a.intro}</p>${error ? `<div class="notice error" role="alert">${escapeHtml(error)}</div>` : ''}${done ? `<div class="notice" role="status">${a.received}</div>` : `<form method="post" action="/${lang}/request-access/"><input type="hidden" name="next" value="${url(next)}">${hiddenCsrf(csrf)}<div class="field"><label for="email">${c.auth.email}</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" required></div><div class="field"><label for="reason">${a.reason}</label><textarea id="reason" name="reason" maxlength="1000" required></textarea></div><button type="submit">${a.send}</button></form>`}<p><a href="/${lang}/login/?next=${encodeURIComponent(next)}">← ${a.backLogin}</a></p><p><a href="${publicOrigin}/${lang}/">← ${c.back}</a></p></div></main></body></html>`;
 }
 function projectFromRow(row) {
   return { ...row, translations: JSON.parse(row.translations), experience_keys: JSON.parse(row.experience_keys), education_keys: JSON.parse(row.education_keys ?? '[]') };
@@ -110,19 +121,57 @@ async function projectFiles(db, projectId) {
   const rows = await db.prepare('SELECT id, download_name FROM project_files WHERE project_id = ? ORDER BY created_at, id').bind(projectId).all();
   return rows.results;
 }
+// Only images referenced by the current presentation are public; old uploads stay private.
+function publicImage(item, image) {
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(image.content_type)) return false;
+  return languages.some(lang => {
+    const t = tr(item, lang), s = t.showcase || {}, d = t.detail;
+    const ids = [s.cover_media_id, s.icon_media_id];
+    if (!confidentialProjectIds.has(item.id) && d) ids.push(...(s.slides || []).map(slide => slide.media_id), ...(d.media_ids || []), ...(d.sections || []).flatMap(section => section.media_ids || []));
+    return ids.includes(image.id);
+  });
+}
 function experience(key) { return experiences.find(item => item.key === key); }
 function experienceName(item, lang) { return item.title[lang] || item.title.zh; }
 function educationName(item, lang) { return educationSources[item.key]?.name || item.translations[lang]?.school || item.translations.zh?.school || item.key; }
-function cards(items, lang) {
+function cards(items, media, lang, publicView = false) {
   const c = copy[lang];
   if (!items.length) return `<p class="muted">${c.empty}</p>`;
-  return `<div class="grid other-projects">${items.map(item => `<a class="card other-project-card" href="/${lang}/projects/${url(item.id)}/"><div class="eyebrow">${c.open} →</div><h2>${escapeHtml(titleOf(item, lang))}</h2><p>${escapeHtml(tr(item, lang).summary)}</p></a>`).join('')}</div>`;
+  return `<div class="work-showcases other-projects">${items.map(item => projectShowcase(item, media, {}, lang, {}, publicView)).join('')}</div>`;
+}
+
+async function showcaseMedia(db, ids) {
+  return ids.length ? (await db.prepare(`SELECT id, project_id, content_type FROM media WHERE project_id IN (${ids.map(() => '?').join(',')}) AND content_type IN ('image/png','image/jpeg','image/webp') ORDER BY sort_order, created_at, id`).bind(...ids).all()).results : [];
 }
 function prettyBody(text) {
   return String(text || '').split(/\n\s*\n/).filter(Boolean).map(part => {
     const heading = part.match(/^## ([^\n]+)\n/);
     return `${heading ? `<h2>${escapeHtml(heading[1])}</h2>` : ''}<p>${escapeHtml(heading ? part.slice(heading[0].length) : part)}</p>`;
   }).join('');
+}
+
+function caseStudy(item, photos, lang, launch) {
+  const t = tr(item, lang), info = t.detail, d = detailCopy[lang], s = t.showcase || {};
+  const byId = new Map(photos.map(photo => [photo.id, photo]));
+  const raster = id => ['image/png', 'image/jpeg', 'image/webp'].includes(byId.get(id)?.content_type);
+  const hero = raster(s.cover_media_id) ? `<img class="project-hero-image" src="/media/${url(s.cover_media_id)}" alt="">` : '';
+  const icon = raster(s.icon_media_id) ? `<img src="/media/${url(s.icon_media_id)}" width="72" height="72" alt="">` : '';
+  const work = item.experience_keys.map(experience).find(Boolean);
+  const date = s.date || (typeof work?.date === 'object' ? work.date[lang] || work.date.zh : work?.date) || academicProjects[item.id]?.year;
+  const facts = [s.type, s.platform, date, s.role].map((value, index) => value ? `<li>${showcaseMetaIcon(index)}<span>${escapeHtml(value)}</span></li>` : '').join('');
+  const used = new Set();
+  const figure = id => {
+    if (!raster(id) || used.has(id) || id === s.cover_media_id || id === s.icon_media_id) return '';
+    used.add(id);
+    const caption = info.captions?.[id] || (t.modules || []).find(module => module.poster_id === id)?.caption || d.screenshots;
+    return `<figure class="project-screen"><a href="/media/${url(id)}" data-image-group="detail-${url(item.id)}" aria-haspopup="dialog" aria-label="${escapeHtml(caption)} · ${d.image}"><img src="/media/${url(id)}" alt="${escapeHtml(caption)}" loading="lazy" decoding="async"></a><figcaption>${escapeHtml(caption)}</figcaption></figure>`;
+  };
+  const openingScreen = figure((info.sections || []).flatMap(section => section.media_ids || []).find(raster));
+  const sections = (info.sections || []).map(section => `<section class="project-chapter"><h2>${escapeHtml(section.title)}</h2>${prettyBody(section.text)}${(section.media_ids || []).map(figure).join('')}</section>`).join('');
+  const remaining = (info.media_ids || []).map(figure).join('');
+  const explanation = info.scope ? '<div class="project-launch-note">' + prettyBody(String(info.scope).replace(/^## [^\n]+\n/gm, '')) + '</div>' : '';
+  const launchArea = explanation ? launch.replace('</p>', () => '</p>' + explanation) : launch;
+  return `<article class="project-detail" data-project-article data-title="${escapeHtml(t.title)}"><div class="project-hero">${hero}<div class="project-identity">${icon}<h1>${escapeHtml(t.title)}</h1></div></div><div class="project-story"><ul class="project-facts">${facts}</ul>${s.stack?.length ? `<p class="project-tech">${s.stack.map(escapeHtml).join(' · ')}</p>` : ''}<p class="project-intro">${escapeHtml(info.intro)}</p>${openingScreen}${sections}${remaining ? `<section class="project-chapter"><h2>${d.screenshots}</h2>${remaining}</section>` : ''}${launchArea}</div></article>`;
 }
 
 function externalLink(href, label, className = '') {
@@ -145,18 +194,19 @@ function academicDetails(id, lang) {
   return `<section class="academic-details" aria-labelledby="academic-heading"><h2 id="academic-heading">${c.heading}</h2>${papers ? `<p class="academic-label">${c.originalTitle}</p>${papers}` : ''}<dl class="academic-facts">${fields.filter(([, value]) => value).map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>${supervisors}${info.supervision ? `<p class="academic-links">${externalLink(info.supervision, c.supervision)}</p>` : ''}</section>`;
 }
 
-async function otherProjectsPage(db, lang) {
+async function otherProjectsPage(db, lang, publicView = false) {
   const c = copy[lang];
   const items = (await projects(db)).filter(item => !item.experience_keys.length && !item.education_keys.length);
-  return `<div class="work-hero"><span class="work-label">OTHER PROJECTS</span><h1>${c.otherProjects}</h1></div><section aria-label="${c.otherProjects}">${cards(items, lang)}</section>`;
+  const media = await showcaseMedia(db, items.map(item => item.id));
+  return `<div class="work-hero"><span class="work-label">OTHER PROJECTS</span><h1>${c.otherProjects}</h1></div><section aria-label="${c.otherProjects}">${cards(items, media, lang, publicView)}</section>`;
 }
 
-async function workTimeline(db, lang) {
+async function workTimeline(db, lang, publicView = false) {
   const c = copy[lang];
   const details = await workEntries(db);
   const published = new Map((await projects(db)).map(item => [item.id, item]));
   const featured = [...new Set(experiences.flatMap(item => (details.get(item.key)?.projects || []).filter(ref => published.get(ref.project_id)?.experience_keys.includes(item.key)).map(ref => ref.project_id)))];
-  const media = featured.length ? (await db.prepare(`SELECT id, project_id, content_type FROM media WHERE project_id IN (${featured.map(() => '?').join(',')}) AND content_type IN ('image/png','image/jpeg','image/webp') ORDER BY sort_order, created_at, id`).bind(...featured).all()).results : [];
+  const media = await showcaseMedia(db, featured);
   const cards = experiences.map(item => {
     const content = details.get(item.key);
     const description = content?.description?.[lang] || item.summary[lang] || item.summary.zh;
@@ -164,7 +214,7 @@ async function workTimeline(db, lang) {
     const tags = (item.tags || []).map(tag => `<span class="work-tag">${escapeHtml(tag)}</span>`).join('');
     const showcases = (content?.projects || []).map(ref => {
       const linked = published.get(ref.project_id);
-      return workProjectShowcase(linked?.experience_keys.includes(item.key) ? linked : null, media, item, lang, ref);
+      return projectShowcase(linked?.experience_keys.includes(item.key) ? linked : null, media, item, lang, ref, publicView);
     }).join('');
     return `<article id="work-${url(item.key)}" class="work-timeline-item"><div class="work-timeline-card"><div class="work-heading"><div><h2>${escapeHtml(experienceName(item, lang))}</h2><p class="work-company">${escapeHtml(item.company[lang] || item.company.zh)}</p></div><span class="work-date">${escapeHtml(date)}</span></div><p class="work-description">${escapeHtml(description)}</p><div class="work-tags">${tags}</div></div>${showcases ? `<section class="work-showcases" aria-label="${c.relatedProjects}">${showcases}</section>` : ''}</article>`;
   }).join('');
@@ -183,62 +233,78 @@ function showcaseCarousel(slides, lang, title, projectId) {
   return `<section class="showcase-carousel" data-carousel aria-label="${escapeHtml(title)} · ${label}"><div class="carousel-window"><div class="carousel-track" data-track>${slides.map((slide, index) => `<figure data-slide${index ? ' hidden aria-hidden="true" inert' : ''}><a href="/media/${url(slide.media_id)}" data-image-group="${url(projectId)}" aria-haspopup="dialog" draggable="false"><img src="/media/${url(slide.media_id)}" alt="${escapeHtml(slide.caption || title)}" loading="lazy" decoding="async" draggable="false"></a></figure>`).join('')}</div></div><div class="carousel-dots" data-controls hidden>${slides.map((_, index) => `<button type="button" data-dot aria-label="${label} ${index + 1} · ${pause}" aria-current="${index === 0}"></button>`).join('')}</div></section>`;
 }
 
-function workProjectShowcase(project, media, experience, lang, ref) {
+function showcaseMetaIcon(index) {
+  const paths = [
+    '<path d="m12 3 9 5v8l-9 5-9-5V8l9-5Z"/><path d="m3 8 9 5 9-5M12 13v8M7.5 5.5l9 5"/>',
+    '<rect x="3" y="3" width="18" height="13" rx="2"/><path d="M8 21h8M12 16v5"/>',
+    '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M8 15h.01M12 15h.01M16 15h.01"/>',
+    '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
+    '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 9-3 3 3 3m8-6 3 3-3 3m-3-8-2 10"/>',
+  ];
+  return `<svg class="showcase-meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[index]}</svg>`;
+}
+
+function projectShowcase(project, media, experience, lang, ref = {}, publicView = false) {
   const t = project ? tr(project, lang) : {}, c = copy[lang];
+  const confidential = confidentialProjectIds.has(project?.id);
   const presentation = t.showcase || {};
-  const photos = media.filter(photo => photo.project_id === project?.id);
+  const photos = media.filter(photo => photo.project_id === project?.id && (!publicView || publicImage(project, photo)));
   const icon = photos.find(photo => photo.id === presentation.icon_media_id);
   const preferred = presentation.cover_media_id || (Array.isArray(t.modules) ? t.modules.find(module => module.poster_id)?.poster_id : null);
   const cover = photos.find(photo => photo.id === preferred) || photos.find(photo => photo !== icon);
   const title = t.title || ref.title?.[lang] || ref.title?.zh || c.noTitle;
-  const href = project ? `/${lang}/projects/${url(project.id)}/?from=work-${url(experience.key)}` : '';
-  const date = typeof experience.date === 'object' ? experience.date[lang] || experience.date.zh : experience.date;
+  const source = experience.source || (experience.key ? `work-${experience.key}` : '');
+  const href = project && !confidential && (!publicView || t.detail) ? `/${lang}/projects/${url(project.id)}/${source ? `?from=${url(source)}` : ''}` : '';
+  const detailAttribute = t.detail ? ' data-project-detail' : '';
+  const date = presentation.date || (typeof experience.date === 'object' ? experience.date[lang] || experience.date.zh : experience.date);
   const tags = (Array.isArray(presentation.tags) ? presentation.tags : []).map(tag => `<span>${escapeHtml(tag)}</span>`).join('');
-  const facts = [presentation.type, presentation.platform, date, presentation.role].filter(Boolean).map(value => `<li>${escapeHtml(value)}</li>`).join('');
-  const stack = Array.isArray(presentation.stack) && presentation.stack.length ? `<p class="showcase-stack">${presentation.stack.map(escapeHtml).join(' · ')}</p>` : '';
-  const body = presentation.description || String(t.body || '').split(/\n\s*\n/)[0];
-  const slides = project ? showcaseSlides(project, photos, lang) : [];
+  const withIcons = presentation.metadata_icons === true;
+  const facts = [presentation.type, presentation.platform, date, presentation.role].map((value, index) => value ? `<li>${withIcons ? `${showcaseMetaIcon(index)}<span>${escapeHtml(value)}</span>` : escapeHtml(value)}</li>` : '').join('');
+  const stack = Array.isArray(presentation.stack) && presentation.stack.length ? `<p class="showcase-stack${withIcons ? ' showcase-stack-icons' : ''}">${withIcons ? `${showcaseMetaIcon(4)}<span>` : ''}${presentation.stack.map(escapeHtml).join(' · ')}${withIcons ? '</span>' : ''}</p>` : '';
+  const body = presentation.description || (publicView ? t.detail?.intro : String(t.body || '').split(/\n\s*\n/)[0]);
+  const summary = presentation.summary ?? (t.summary || c.pending);
+  const slides = project && !presentation.cover_only ? showcaseSlides(project, photos, lang) : [];
   return `<article class="project-showcase">
-    ${slides.length ? `<div class="showcase-cover">${showcaseCarousel(slides, lang, title, project.id)}</div>` : `<${cover || href ? `a href="${cover ? `/media/${url(cover.id)}` : href}"${cover ? ` data-image-group="${url(project.id)}" aria-haspopup="dialog"` : ''} aria-label="${escapeHtml(title)}"` : 'div'} class="showcase-cover${cover ? '' : ' showcase-intro'}">
+    ${slides.length ? `<div class="showcase-cover">${showcaseCarousel(slides, lang, title, project.id)}</div>` : `<${cover || href ? `a href="${cover ? `/media/${url(cover.id)}` : href}"${cover ? ` data-image-group="${url(project.id)}" aria-haspopup="dialog"` : ''} aria-label="${escapeHtml(title)}"` : 'div'} class="showcase-cover${cover ? (presentation.cover_fit === 'cover' ? ' showcase-cover-fill' : '') : ' showcase-intro'}">
       ${cover ? `<img src="/media/${url(cover.id)}" alt="${escapeHtml(title)}" loading="lazy" decoding="async">` : `${presentation.type ? `<span class="showcase-intro-type">${escapeHtml(presentation.type)}</span>` : ''}<span class="showcase-cover-title">${escapeHtml(title)}</span>${tags ? `<span class="showcase-tags">${tags}</span>` : ''}`}
       ${presentation.cover_caption ? `<span class="showcase-cover-caption">${escapeHtml(presentation.cover_caption)}</span>` : ''}
     </${cover || href ? 'a' : 'div'}>`}
     <div class="showcase-content">
       <div class="showcase-heading">
-        ${icon ? `<img class="showcase-icon" src="/media/${url(icon.id)}" alt="" width="64" height="64" loading="lazy">` : ''}
+        ${icon ? `<img class="showcase-icon" src="/media/${url(icon.id)}" alt="" width="64" height="64" loading="lazy">` : `<span class="showcase-icon showcase-icon-fallback" aria-hidden="true">${escapeHtml(Array.from(title)[0]?.toUpperCase() || 'P')}</span>`}
         <div class="showcase-title">
-          <h3>${href ? `<a href="${href}">${escapeHtml(title)}</a>` : escapeHtml(title)}</h3>
+          <h3>${href ? `<a href="${href}"${detailAttribute}>${escapeHtml(title)}</a>` : escapeHtml(title)}</h3>
           <div class="showcase-tags">${tags}</div>
         </div>
       </div>
       <div class="showcase-body">
-        <ul class="showcase-facts">${facts}</ul>
+        <ul class="showcase-facts${withIcons ? ' showcase-facts-icons' : ''}">${facts}</ul>
         ${stack}
-        <p class="showcase-summary">${escapeHtml(t.summary || c.pending)}</p>
+        ${summary ? `<p class="showcase-summary">${escapeHtml(summary)}</p>` : ''}
         ${body ? `<p class="showcase-description">${escapeHtml(body)}</p>` : ''}
-        ${presentation.note ? `<p class="showcase-note">${escapeHtml(presentation.note)}</p>` : ''}
-        ${href ? `<a class="showcase-link" href="${href}">${escapeHtml(c.open)} <span aria-hidden="true">→</span></a>` : ''}
+        ${confidential ? `<button class="showcase-link" type="button" disabled>${{zh:'保密项目',en:'Confidential project',ja:'機密プロジェクト',fr:'Projet confidentiel'}[lang]}</button>` : href ? `<a class="showcase-link" href="${href}"${detailAttribute}>${escapeHtml(presentation.link_label || c.open)} <span aria-hidden="true">→</span></a>` : ''}
       </div>
     </div>
   </article>`;
 }
 
-async function educationTimeline(db, lang) {
+async function educationTimeline(db, lang, publicView = false) {
   const c = copy[lang];
   const schools = await educations(db);
   const details = await educationEntries(db);
   const published = new Map((await projects(db)).map(item => [item.id, item]));
+  const featured = [...new Set(schools.flatMap(item => (details.get(item.key)?.projects || []).filter(ref => published.get(ref.project_id)?.education_keys.includes(item.key)).map(ref => ref.project_id)))];
+  const media = await showcaseMedia(db, featured);
   const cards = schools.map(item => {
     const content = details.get(item.key);
     const fields = content?.details?.[lang] || content?.details?.zh;
     const date = item.translations[lang]?.date || item.translations.zh?.date || '';
     const projectList = (content?.projects || []).map(project => {
-      const linked = published.get(project.project_id)?.education_keys.includes(item.key);
-      const title = escapeHtml(project.title[lang] || project.title.zh);
-      return `<li>${linked ? `<a href="/${lang}/projects/${url(project.project_id)}/?from=education-${url(item.key)}">${title}<span>${c.open} →</span></a>` : `<div>${title}<span class="work-pending">${c.pending}</span></div>`}</li>`;
+      const linked = published.get(project.project_id);
+      return projectShowcase(linked?.education_keys.includes(item.key) ? linked : null, media, { date, source: `education-${item.key}` }, lang, project, publicView);
     }).join('');
     const facts = fields ? `<p class="education-facts"><span>${c.degreeLabel}${escapeHtml(fields.degree)}</span><span>${c.studyModeLabel}${escapeHtml(fields.study_mode)}</span><span>${c.majorLabel}${externalLink(educationSources[item.key]?.program, fields.major, 'education-source')}</span></p>` : '';
-    return `<article id="school-${url(item.key)}" class="work-timeline-item"><div class="work-timeline-card"><div class="work-heading"><h2>${externalLink(educationSources[item.key]?.url, educationName(item, lang), 'education-source')}</h2><span class="work-date">${escapeHtml(date)}</span></div>${facts}${projectList ? `<div class="work-projects"><h3>${c.relatedProjects}</h3><ul>${projectList}</ul></div>` : ''}</div></article>`;
+    return `<article id="school-${url(item.key)}" class="work-timeline-item"><div class="work-timeline-card"><div class="work-heading"><h2>${externalLink(educationSources[item.key]?.url, educationName(item, lang), 'education-source')}</h2><span class="work-date">${escapeHtml(date)}</span></div>${facts}</div>${projectList ? `<section class="work-showcases" aria-label="${c.relatedProjects}">${projectList}</section>` : ''}</article>`;
   }).join('');
   return `<div class="work-hero"><span class="work-label">EDUCATION</span><h1>${c.education}</h1></div><section class="work-timeline" aria-label="${c.education}">${cards || `<p class="muted">${c.educationEmpty}</p>`}</section>`;
 }
@@ -346,19 +412,20 @@ async function handleGet(env, lang, path, admin, token, source, session) {
   const expMatch = path.match(new RegExp(`^/${lang}/experiences/([a-z0-9_]+)/$`));
   const workKey = workFocus?.[1] || expMatch?.[1];
   if (workKey) return experience(workKey) ? redirect(`/${lang}/experiences/#work-${workKey}`) : message(lang, c.notFound, 404);
-  if (path === `/${lang}/experiences/`) return response(page(lang, c.experiences, await workTimeline(env.DB, lang), admin, path, token));
+  if (path === `/${lang}/experiences/`) return response(page(lang, c.experiences, await workTimeline(env.DB, lang, !session), admin, path, token));
   if (schoolFocus) {
     const school = await env.DB.prepare('SELECT key FROM educations WHERE key = ?').bind(schoolFocus[1]).first();
     return school ? redirect(`/${lang}/projects/education/#school-${schoolFocus[1]}`) : message(lang, c.notFound, 404);
   }
-  if (path === `/${lang}/projects/education/`) return response(page(lang, c.education, await educationTimeline(env.DB, lang), admin, path, token));
+  if (path === `/${lang}/projects/education/`) return response(page(lang, c.education, await educationTimeline(env.DB, lang, !session), admin, path, token));
   if (path === `/${lang}/projects/`) {
-    return response(page(lang, c.otherProjects, await otherProjectsPage(env.DB, lang), admin, path, token));
+    return response(page(lang, c.otherProjects, await otherProjectsPage(env.DB, lang, !session), admin, path, token));
   }
   const detail = path.match(new RegExp(`^/${lang}/projects/(${ID})/$`));
   if (detail) {
     const item = await project(env.DB, detail[1]);
     if (!item || (item.status !== 'published' && !admin)) return message(lang, c.notFound, 404);
+    if (!session && (confidentialProjectIds.has(item.id) || !tr(item, lang).detail)) return message(lang, c.notFound, 404);
     const photos = await images(env.DB, item.id), files = await projectFiles(env.DB, item.id), t = tr(item, lang);
     const schools = await educations(env.DB);
     const workLinks = item.experience_keys.map(key => experience(key)).filter(Boolean).map(exp => ({ key: exp.key, href: `/${lang}/projects/work/${url(exp.key)}/`, label: experienceName(exp, lang) }));
@@ -366,8 +433,13 @@ async function handleGet(env, lang, path, admin, token, source, session) {
     const linked = workLinks.map(link => `<a class="tag" href="${link.href}">${escapeHtml(link.label)}</a>`).join('') + educationLinks.map(link => educationSources[link.key]?.url ? externalLink(educationSources[link.key].url, link.label, 'tag education-source') : `<a class="tag" href="${link.href}">${escapeHtml(link.label)}</a>`).join('');
     const photosById = new Map(photos.map(photo => [photo.id, photo]));
     const modules = (Array.isArray(t.modules) ? t.modules : []).filter(module => photosById.get(module.media_id)?.content_type === 'image/gif');
-    const local = localEnabled(env, session) || (env.LOCAL_LAUNCH_ENABLED === 'true' && Boolean(localCatalog(env)[item.id]?.targets));
-    const launch = local ? localLaunchPanel(item.id, session, lang, env) : await launchPanel(env, item.id, session, lang);
+    const local = session && (localEnabled(env, session) || (env.LOCAL_LAUNCH_ENABLED === 'true' && Boolean(localCatalog(env)[item.id]?.targets)));
+    const launch = !session ? '' : local ? localLaunchPanel(item.id, session, lang, env) : await launchPanel(env, item.id, session, lang);
+    if (t.detail) {
+      const backHref = item.experience_keys.length ? `/${lang}/experiences/#work-${encodeURIComponent(source?.startsWith('work-') && item.experience_keys.includes(source.slice(5)) ? source.slice(5) : item.experience_keys[0])}` : item.education_keys.length ? `/${lang}/projects/education/#school-${encodeURIComponent(item.education_keys[0])}` : `/${lang}/projects/`;
+      const back = `<nav class="detail-back"><a href="${url(backHref)}">← ${item.experience_keys.length ? c.backToWork : item.education_keys.length ? c.backToEducation : c.otherProjects}</a></nav>`;
+      return response(page(lang, t.title || c.noTitle, `${caseStudy(item, photos, lang, launch)}${back}${local ? '<script src="/local-launch.js" defer></script>' : ''}`, admin, path, token));
+    }
     const moduleIds = new Set(modules.map(module => module.media_id));
     const demonstrations = modules.map((module, index) => {
       const poster = photosById.get(module.poster_id);
@@ -380,7 +452,7 @@ async function handleGet(env, lang, path, admin, token, source, session) {
     }).join('');
     const slides = showcaseSlides(item, photos, lang);
     const carousel = showcaseCarousel(slides, lang, t.title || c.noTitle, item.id);
-    const otherPhotos = photos.filter(photo => !moduleIds.has(photo.id) && photo.id !== t.showcase?.icon_media_id && !slides.some(slide => slide.media_id === photo.id));
+    const otherPhotos = photos.filter(photo => !moduleIds.has(photo.id) && photo.id !== t.showcase?.icon_media_id && !(t.showcase?.cover_only && photo.id === t.showcase.cover_media_id) && !slides.some(slide => slide.media_id === photo.id));
     const gallery = otherPhotos.length ? `<h2>${c.photos}</h2><div class="gallery">${otherPhotos.map(photo => `<a href="/media/${url(photo.id)}" data-image-group="${url(item.id)}" aria-haspopup="dialog"><img src="/media/${url(photo.id)}" alt="${escapeHtml(t.title)}" loading="lazy"></a>`).join('')}</div>` : '';
     const downloads = files.length && !academicProjects[item.id]?.hideDownloads ? `<section><h2>${c.downloads}</h2><ul>${files.map(file => `<li><a href="/files/${url(file.id)}">${escapeHtml(file.download_name)}</a></li>`).join('')}</ul></section>` : '';
     const selectedWork = source?.startsWith('work-') && workLinks.find(link => link.key === source.slice(5));
@@ -410,11 +482,12 @@ export default {
       if (request.method === 'GET' && path === '/glossary.js') return response(glossaryClient, 200, 'text/javascript; charset=utf-8');
       if (request.method === 'GET' && path === '/demos.js') return response(demosClient, 200, 'text/javascript; charset=utf-8');
       if (request.method === 'GET' && path === '/showcase.js') return response(showcaseClient, 200, 'text/javascript; charset=utf-8');
+      if (request.method === 'GET' && path === '/project-details.js') return response(projectDetailsClient, 200, 'text/javascript; charset=utf-8');
       if (request.method === 'GET' && path === '/images.js') return response(imagesClient, 200, 'text/javascript; charset=utf-8');
       if (request.method === 'GET' && path === '/launch.js') return response(launchClient, 200, 'text/javascript; charset=utf-8');
       if (request.method === 'GET' && path === '/local-launch.js') return response(localLaunchClient, 200, 'text/javascript; charset=utf-8');
       if (request.method === 'GET' && path === '/robots.txt') return response('User-agent: *\nDisallow: /\n', 200, 'text/plain; charset=utf-8');
-      if (request.method === 'GET' && path === '/') return redirect('/zh/projects/');
+      if (request.method === 'GET' && path === '/') return redirect('/zh/experiences/');
       const match = path.match(/^\/(zh|en|ja|fr)\//);
       const lang = match?.[1] || 'zh';
       const glossaryMatch = match && path.match(new RegExp(`^/${lang}/projects/(${ID})/glossary/$`));
@@ -489,8 +562,12 @@ export default {
       }
       if (!session) {
         if (glossaryMatch) return response('{"error":"unauthorized"}', 401, 'application/json; charset=utf-8');
-        const next = safeNext(path + requestUrl.search, lang);
-        return redirect(`/${lang}/login/?next=${encodeURIComponent(next)}`);
+        const publicPage = match && new RegExp(`^/${lang}/(?:experiences/(?:[a-z0-9_]+/)?|projects/(?:education/(?:[a-z0-9_]+/)?|work/[a-z0-9_]+/|${ID}/)?)$`).test(path);
+        const publicMedia = path.startsWith('/media/');
+        if (request.method !== 'GET' || (!publicPage && !publicMedia)) {
+          const next = safeNext(path + requestUrl.search, lang);
+          return redirect(`/${lang}/login/?next=${encodeURIComponent(next)}`);
+        }
       }
       const admin = isAdmin(session);
       if (request.method === 'GET' && glossaryMatch) {
@@ -507,6 +584,7 @@ export default {
         if (!isUuid(id)) return response('Not found', 404, 'text/plain; charset=utf-8');
         const image = await env.DB.prepare('SELECT m.*, p.status FROM media m JOIN projects p ON p.id = m.project_id WHERE m.id = ?').bind(id).first();
         if (!image || (image.status !== 'published' && !admin)) return response('Not found', 404, 'text/plain; charset=utf-8');
+        if (!session && !publicImage(await project(env.DB, image.project_id), image)) return response('Not found', 404, 'text/plain; charset=utf-8');
         const object = await env.MEDIA.get(image.object_key);
         return object ? response(object.body, 200, image.content_type) : response('Not found', 404, 'text/plain; charset=utf-8');
       }
@@ -521,7 +599,7 @@ export default {
         return new Response(object.body, { status: 200, headers: { ...headers, 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${name}"`, 'Content-Length': String(file.byte_size) } });
       }
       if (!match) return response('Not found', 404, 'text/plain; charset=utf-8');
-      if (request.method === 'GET') return await handleGet(env, lang, path, admin, session.csrf_token, requestUrl.searchParams.get('from'), session);
+      if (request.method === 'GET') return await handleGet(env, lang, path, admin, session?.csrf_token, requestUrl.searchParams.get('from'), session);
       if (request.method === 'POST') {
         const accountAction = new RegExp(`^/${lang}/admin/accounts/${ID}/(reset|disable|enable)/$`);
         const requestAction = new RegExp(`^/${lang}/admin/requests/${ID}/(approve|dismiss)/$`);

@@ -1,5 +1,7 @@
 export default String.raw`(() => {
-  for (const panel of document.querySelectorAll('[data-local-targets]')) {
+  const disposers = new WeakMap();
+  function initialize(root) {
+  for (const panel of root.querySelectorAll('[data-local-targets]')) {
     const links = [...panel.querySelectorAll('[data-local-target]')], status = panel.querySelector('[role=status]');
     const retry = panel.querySelector('[data-local-refresh]');
     let timer, pending = false, expires = 0;
@@ -8,7 +10,7 @@ export default String.raw`(() => {
       for (const link of links) { link.removeAttribute('href'); link.setAttribute('aria-disabled','true'); link.tabIndex = -1; }
     }
     async function prepare() {
-      if (pending || document.hidden) return;
+      if (pending || document.hidden || panel.dataset.disposed === 'true') return;
       pending = true; clearTimeout(timer); disable(); retry.hidden = true; status.textContent = panel.dataset.working;
       try {
         const results = await Promise.all(links.map(async link => {
@@ -20,7 +22,7 @@ export default String.raw`(() => {
           if (!/^yaqi-local:\/\/launch\?ticket=[A-Za-z0-9_.-]+$/.test(result.uri) || !Number.isInteger(result.expires_at) || result.expires_at * 1000 <= Date.now() + 5000) throw new Error('launch');
           return result;
         }));
-        if (document.hidden) return;
+        if (document.hidden || panel.dataset.disposed === 'true') return;
         expires = Math.min(...results.map(result => result.expires_at * 1000));
         if (expires <= Date.now() + 5000) throw new Error('launch');
         links.forEach((link,index) => { link.href = results[index].uri; link.setAttribute('aria-disabled','false'); link.tabIndex = 0; });
@@ -40,10 +42,12 @@ export default String.raw`(() => {
       });
     }
     retry.addEventListener('click', prepare);
-    document.addEventListener('visibilitychange', () => { clearTimeout(timer); disable(); if (!document.hidden) prepare(); });
+    const visibility = () => { clearTimeout(timer); disable(); if (!document.hidden) prepare(); };
+    document.addEventListener('visibilitychange', visibility);
+    disposers.set(panel, () => { panel.dataset.disposed = 'true'; clearTimeout(timer); disable(); document.removeEventListener('visibilitychange', visibility); });
     prepare();
   }
-  for (const panel of document.querySelectorAll('[data-local-launch]')) {
+  for (const panel of root.querySelectorAll('[data-local-launch]')) {
     const form = panel.querySelector('form'), button = form.querySelector('button');
     const status = panel.querySelector('[role=status]'), retry = panel.querySelector('[data-local-retry]');
     let expiryTimer;
@@ -57,6 +61,7 @@ export default String.raw`(() => {
         const response = await fetch(panel.dataset.localLaunch, { method: 'POST', credentials: 'same-origin', body, cache: 'no-store' });
         if (!response.ok) throw new Error('launch');
         const result = await response.json();
+        if (panel.dataset.disposed === 'true') return;
         if (!/^yaqi-local:\/\/launch\?ticket=[A-Za-z0-9_.-]+$/.test(result.uri) || !Number.isInteger(result.expires_at) || result.expires_at * 1000 <= Date.now()) throw new Error('launch');
         retry.href = result.uri; retry.hidden = false; button.hidden = true;
         panel.querySelector('[data-local-help]').hidden = false;
@@ -66,5 +71,12 @@ export default String.raw`(() => {
       } catch { status.textContent = panel.dataset.error; }
       finally { button.disabled = false; }
     });
+    disposers.set(panel, () => { panel.dataset.disposed = 'true'; clearTimeout(expiryTimer); });
   }
+  }
+  initialize(document);
+  document.addEventListener('project-detail-loaded', event => initialize(event.detail.root));
+  document.addEventListener('project-detail-closed', event => {
+    for (const panel of event.detail.root.querySelectorAll('[data-local-targets], [data-local-launch]')) disposers.get(panel)?.();
+  });
 })();`;

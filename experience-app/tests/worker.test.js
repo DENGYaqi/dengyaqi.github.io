@@ -77,9 +77,9 @@ async function anonymousFormState(env, path = '/zh/login/') {
   return { cookie, csrf };
 }
 
-test('login page and every private content path require a site session', async () => {
+test('public lists open without a session while administrative pages and files require sign-in', async () => {
   const { env, state } = fixture();
-  for (const path of ['/zh/projects/', '/zh/projects/education/', '/zh/experiences/', '/zh/projects/work/ai_rd_lead/', '/zh/admin/accounts/', `/media/${imageId}`, `/files/${fileId}`]) {
+  for (const path of ['/zh/admin/accounts/', `/files/${fileId}`]) {
     const result = await worker.fetch(request(path), env, {});
     assert.equal(result.status, 303);
     assert.match(result.headers.get('Location'), /^\/zh\/login\/\?next=/);
@@ -87,7 +87,7 @@ test('login page and every private content path require a site session', async (
   assert.equal(state.reads, 0);
   const page = await (await worker.fetch(request('/zh/login/?next=%2Fzh%2Fprojects%2Fwork%2Fai_rd_lead%2F'), env, {})).text();
   assert.match(page, /登录查看项目/);
-  assert.match(page, /返回公开网站/);
+  assert.match(page, /返回主页/);
   assert.doesNotMatch(page, /Cloudflare Access/);
   assert.equal((await worker.fetch(request('/style.css'), env, {})).status, 200);
 });
@@ -156,7 +156,7 @@ test('DAnIEL shows sourced academic details in four languages without a download
     sqlite.prepare("INSERT INTO projects (id,status,sort_order,translations,experience_keys,education_keys,created_at,updated_at) SELECT ?,status,sort_order,translations,experience_keys,education_keys,created_at,updated_at FROM projects WHERE id=?").run(academicId, id);
     sqlite.prepare('INSERT INTO project_files (id,project_id,object_key,download_name,byte_size,created_at) VALUES (?,?,?,?,5,?)').run(crypto.randomUUID(), academicId, 'test/academic.pdf', 'academic.pdf', '');
     const cookie = await loginCookie(DB, 'guest');
-    assert.equal((await worker.fetch(request(`/zh/projects/${academicId}/`), env, {})).status, 303);
+    assert.equal((await worker.fetch(request(`/zh/projects/${academicId}/`), env, {})).status, 404);
     assert.equal((await worker.fetch(request(`/zh/projects/${academicId}/`, cookie), env, {})).status, 404);
     sqlite.prepare("UPDATE projects SET status='published'").run();
     for (const lang of ['zh','en','ja','fr']) {
@@ -299,7 +299,7 @@ test('password login preserves target, limits role, and logout returns to the pu
   assert.equal(signedOut.headers.get('Location'), 'https://dengyaqi.github.io/zh/about/');
   assert.match(signedOut.headers.get('Set-Cookie'), /Max-Age=0/);
   assert.equal(await sessionFromRequest(request('/zh/projects/', cookie), DB), null);
-  assert.equal((await worker.fetch(request('/zh/projects/', cookie), env, {})).status, 303);
+  assert.equal((await worker.fetch(request('/zh/projects/', cookie), env, {})).status, 200);
   for (const lang of ['zh', 'en', 'ja', 'fr']) {
     const stale = await worker.fetch(request(`/${lang}/logout/`, cookie, { method: 'POST', body: new URLSearchParams() }), env, {});
     assert.equal(stale.status, 303);
@@ -318,7 +318,7 @@ test('visitor and admin navigation expose only their permitted destinations in a
       for (const path of [`/${lang}/projects/`, `/${lang}/experiences/`, `/${lang}/projects/education/`]) assert.ok(html.includes(`href="${path}"`));
       assert.match(html, new RegExp(`<a href="/${lang}/experiences/">[^<]+</a><a href="/${lang}/projects/education/">[^<]+</a><a href="/${lang}/projects/">[^<]+</a>`));
       assert.ok(html.includes(`href="/${lang}/projects/">${{ zh: '其他项目', en: 'Other projects', ja: 'その他のプロジェクト', fr: 'Autres projets' }[lang]}</a>`));
-      assert.ok(html.includes(`href="https://dengyaqi.github.io/${lang}/about/"`));
+      assert.ok(html.includes(`href="https://dengyaqi.github.io/${lang}/"`));
       assert.ok(html.includes(`action="/${lang}/logout/"`));
       assert.equal(html.includes(`href="/${lang}/admin/accounts/"`), admin);
       assert.equal(html.includes(`href="/${lang}/admin/requests/"`), admin);
@@ -360,10 +360,10 @@ test('admin creates, resets and disables individual visitor accounts', async () 
   assert.equal((await worker.fetch(request('/zh/admin/accounts/', await loginCookie(DB, 'guest')), env, {})).status, 403);
   const oldCookie = await loginCookie(DB, account.id);
   assert.equal((await post(`/zh/admin/accounts/${account.id}/reset/`, {})).status, 200);
-  assert.equal((await worker.fetch(request('/zh/projects/', oldCookie), env, {})).status, 303);
+  assert.equal(await sessionFromRequest(request('/zh/projects/', oldCookie), DB), null);
   const resetCookie = await loginCookie(DB, account.id);
   assert.equal((await post(`/zh/admin/accounts/${account.id}/disable/`, {})).status, 303);
-  assert.equal((await worker.fetch(request('/zh/projects/', resetCookie), env, {})).status, 303);
+  assert.equal(await sessionFromRequest(request('/zh/projects/', resetCookie), DB), null);
   assert.equal(sqlite.prepare('SELECT enabled FROM accounts WHERE id = ?').get(account.id).enabled, 0);
 });
 
@@ -404,7 +404,7 @@ test('approving an existing visitor request revokes old sessions', async () => {
   const item = sqlite.prepare('SELECT id FROM access_requests WHERE email = ?').get('guest@example.test');
   const approved = await worker.fetch(request(`/zh/admin/requests/${item.id}/approve/`, adminCookie, { method: 'POST', body: new URLSearchParams({ csrf: adminSession.csrf_token }) }), env, {});
   assert.equal(approved.status, 200);
-  assert.equal((await worker.fetch(request('/zh/projects/', oldCookie), env, {})).status, 303);
+  assert.equal(await sessionFromRequest(request('/zh/projects/', oldCookie), DB), null);
   assert.equal(sqlite.prepare('SELECT count(*) AS n FROM accounts WHERE email = ?').get('guest@example.test').n, 1);
 });
 
@@ -556,7 +556,7 @@ test('work showcases use protected project-owned covers and preserve localized d
     assert.ok(html.includes('&lt;script&gt;'));
     assert.ok(html.includes(`Pending ${lang}`));
   }
-  assert.equal((await worker.fetch(request('/zh/experiences/'), env, {})).status, 303);
+  assert.equal((await worker.fetch(request('/zh/experiences/'), env, {})).status, 200);
   const detail = await (await worker.fetch(request(`/zh/projects/${id}/`, cookie), env, {})).text();
   assert.ok(!detail.includes(`/media/${ownIcon}`));
   sqlite.prepare('DELETE FROM media WHERE project_id=?').run(id);
@@ -569,6 +569,68 @@ test('work showcases use protected project-owned covers and preserve localized d
   assert.ok(!draft.includes('Summary zh'));
 });
 
+test('showcase metadata icons are opt-in, decorative, and preserve escaped content', async () => {
+  const { env, DB, sqlite } = fixture();
+  const cookie = await loginCookie(DB, 'guest');
+  const localized = Object.fromEntries(['zh', 'en', 'ja', 'fr'].map(lang => [lang, {
+    ...translations[lang],
+    showcase: { metadata_icons: true, cover_fit: 'cover', cover_caption: '', summary: '', link_label: 'View <details>', type: 'AI <platform>', platform: 'Web', role: 'Lead', stack: ['Python', '<FastAPI>'], description: `Updated <description> ${lang}` },
+  }]));
+  sqlite.prepare("UPDATE projects SET status='published',translations=? WHERE id=?").run(JSON.stringify(localized), id);
+  for (const lang of ['zh', 'en', 'ja', 'fr']) {
+    const result = await worker.fetch(request(`/${lang}/experiences/`, cookie), env, {});
+    assert.equal(result.status, 200);
+    const html = await result.text();
+    assert.equal((html.match(/class="showcase-meta-icon"/g) || []).length, 5);
+    assert.equal((html.match(/aria-hidden="true" focusable="false"/g) || []).length, 5);
+    assert.ok(html.includes('class="showcase-facts showcase-facts-icons"'));
+    assert.ok(!html.includes(`Summary ${lang}`));
+    assert.ok(html.includes('View &lt;details&gt;'));
+    assert.ok(html.includes('class="showcase-cover showcase-cover-fill"'));
+    assert.ok(html.includes(`href="/media/${imageId}" data-image-group="${id}" aria-haspopup="dialog"`));
+    assert.ok(!html.includes('showcase-cover-caption'));
+    assert.ok(html.includes('class="showcase-stack showcase-stack-icons"'));
+    assert.ok(html.includes('AI &lt;platform&gt;'));
+    assert.ok(html.includes('Python · &lt;FastAPI&gt;'));
+    assert.ok(html.includes(`Updated &lt;description&gt; ${lang}`));
+    assert.ok(!html.includes(`Body ${lang}`));
+  }
+  localized.zh.showcase.metadata_icons = false;
+  sqlite.prepare('UPDATE projects SET translations=? WHERE id=?').run(JSON.stringify(localized), id);
+  const html = await (await worker.fetch(request('/zh/experiences/', cookie), env, {})).text();
+  assert.ok(!html.includes('showcase-meta-icon'));
+  assert.ok(html.includes('<p class="showcase-stack">Python · &lt;FastAPI&gt;</p>'));
+});
+
+test('list-only covers share the three project lists without changing project details', async () => {
+  const { env, DB, sqlite } = fixture();
+  const cookie = await loginCookie(DB, 'guest');
+  const coverId = '77777777-7777-4777-8777-777777777777';
+  const localized = structuredClone(translations);
+  for (const lang of ['zh', 'en', 'ja', 'fr']) localized[lang].showcase = { slides: [{ media_id: imageId, caption: 'Original screenshot' }] };
+  sqlite.prepare("UPDATE projects SET status='published',translations=?,education_keys='[\"sample_school\"]' WHERE id=?").run(JSON.stringify(localized), id);
+  const original = {};
+  for (const lang of ['zh', 'en', 'ja', 'fr']) original[lang] = await (await worker.fetch(request(`/${lang}/projects/${id}/`, cookie), env, {})).text();
+  sqlite.prepare("INSERT INTO media(id,project_id,object_key,content_type,sort_order,created_at) VALUES(?,?,?,'image/png',1000,'')").run(coverId, id, 'list-cover.png');
+  for (const lang of ['zh', 'en', 'ja', 'fr']) Object.assign(localized[lang].showcase, { cover_only: true, cover_fit: 'cover', cover_media_id: coverId, metadata_icons: true, summary: '', description: 'List introduction' });
+  sqlite.prepare('UPDATE projects SET translations=? WHERE id=?').run(JSON.stringify(localized), id);
+  for (const lang of ['zh', 'en', 'ja', 'fr']) {
+    for (const path of [`/${lang}/experiences/`, `/${lang}/projects/education/`]) {
+      const html = await (await worker.fetch(request(path, cookie), env, {})).text();
+      assert.ok(html.includes(`src="/media/${coverId}"`));
+      assert.ok(!html.includes(`src="/media/${imageId}"`));
+      assert.ok(!html.includes('data-carousel'));
+      assert.ok(html.includes(`?from=${path.includes('education') ? 'education-sample_school' : 'work-ai_rd_lead'}`));
+    }
+    assert.equal(await (await worker.fetch(request(`/${lang}/projects/${id}/`, cookie), env, {})).text(), original[lang]);
+  }
+  sqlite.prepare("UPDATE projects SET experience_keys='[]',education_keys='[]' WHERE id=?").run(id);
+  const other = await (await worker.fetch(request('/zh/projects/', cookie), env, {})).text();
+  assert.ok(other.includes(`src="/media/${coverId}"`));
+  assert.ok(other.includes(`href="/zh/projects/${id}/"`));
+  assert.ok(!other.includes('?from=work-'));
+});
+
 test('all work groups preserve card order and scope with one static media query', async t => {
   const { env, DB, sqlite } = fixture();
   const cookie = await loginCookie(DB, 'guest');
@@ -578,7 +640,7 @@ test('all work groups preserve card order and scope with one static media query'
     const refs = [];
     for (let index = 0; index < counts[group]; index++) {
       const title = translationsTitle(`Card ${group}-${index}`);
-      const projectId = crypto.randomUUID();
+      const projectId = group === 2 ? ['d2755fa2-c2e9-4436-af47-460f29b575d8', '72bd06d1-33dc-42c4-a6dc-f2befb8bc4cd', 'de6f9d07-4e77-4954-b941-e5ff6de00141'][index] : crypto.randomUUID();
       const pending = group === 4 && index === 3;
       refs.push({ title, project_id: pending ? id : projectId });
       expected.push(title);
@@ -611,7 +673,8 @@ test('all work groups preserve card order and scope with one static media query'
       assert.ok(position > previous);
       previous = position;
     }
-    assert.equal((html.match(new RegExp(`Confidential ${lang}`, 'g')) || []).length, 3);
+    assert.ok(!html.includes(`Confidential ${lang}`));
+    assert.equal((html.match(/<button class="showcase-link" type="button" disabled>/g) || []).length, 3);
     assert.ok(!html.includes(`/media/${imageId}`));
     assert.ok(!html.includes(`Summary ${lang}`));
     assert.ok(!html.includes('projects/undefined'));
@@ -651,7 +714,7 @@ test('showcase slides preserve order and filter foreign, missing and animated me
     if (path.includes('experiences')) assert.ok(!html.includes(`/media/${gif}`));
   }
   assert.equal((await worker.fetch(request('/showcase.js'), env, {})).status, 200);
-  assert.equal((await worker.fetch(request(`/media/${imageId}`), env, {})).status, 303);
+  assert.equal((await worker.fetch(request(`/media/${imageId}`), env, {})).status, 404);
 });
 
 test('education timeline shows private details and only published linked projects in all languages', async () => {
@@ -678,7 +741,7 @@ test('education timeline shows private details and only published linked project
   assert.ok(published.includes(`href="/zh/projects/${id}/?from=education-sample_school"`));
   assert.equal((await worker.fetch(request('/zh/projects/education/no_school/', cookie), env, {})).status, 404);
   const anonymous = await worker.fetch(request('/zh/projects/education/sample_school/'), env, {});
-  assert.equal(anonymous.headers.get('Location'), '/zh/login/?next=%2Fzh%2Fprojects%2Feducation%2Fsample_school%2F');
+  assert.equal(anonymous.headers.get('Location'), '/zh/projects/education/#school-sample_school');
 });
 
 test('project detail returns to the timeline it came from', async () => {
@@ -699,8 +762,7 @@ test('project detail returns to the timeline it came from', async () => {
     assert.match(direct, new RegExp(`<nav class="detail-back"[^>]*><a href="/${lang}/projects/work/ai_rd_lead/">`));
   }
   const login = await worker.fetch(request(`/zh/projects/${id}/?from=education-sample_school`), env, {});
-  assert.equal(login.status, 303);
-  assert.equal(login.headers.get('Location'), `/zh/login/?next=${encodeURIComponent(`/zh/projects/${id}/?from=education-sample_school`)}`);
+  assert.equal(login.status, 404); // Legacy detail text remains private until a case study is prepared.
 });
 
 test('one launch panel follows all project content with zero, one or multiple GIFs', async () => {
@@ -749,7 +811,7 @@ test('GIF modules appear once per project and keep media access protected', asyn
   const css = await (await worker.fetch(request('/style.css'), env, {})).text();
   assert.doesNotMatch(css, /aspect-ratio:16\/9/);
   assert.match(css, /\.gallery img\{[^}]*object-fit:contain/);
-  assert.equal((await worker.fetch(request(`/media/${gifId}`), env, {})).status, 303);
+  assert.equal((await worker.fetch(request(`/media/${gifId}`), env, {})).status, 404);
   assert.equal((await worker.fetch(request('/images.js'), env, {})).headers.get('Content-Type'), 'text/javascript; charset=utf-8');
   assert.equal((await worker.fetch(request(`/media/${gifId}`, cookie), env, {})).headers.get('Content-Type'), 'image/gif');
 });
@@ -798,7 +860,7 @@ test('other projects lists only five standalone published projects in order', as
     const response = await worker.fetch(request(`/${lang}/projects/`, cookie), env, {});
     assert.equal(response.status, 200);
     const html = await response.text();
-    assert.equal((html.match(/class="card other-project-card"/g) || []).length, 5);
+    assert.equal((html.match(/class="project-showcase"/g) || []).length, 5);
     assert.ok(!html.includes(`href="/${lang}/projects/${id}/"`));
     assert.ok(!html.includes('class="overview-entry"'));
     assert.ok(html.indexOf(`Other 1 ${lang}`) < html.indexOf(`Other 5 ${lang}`));
@@ -811,7 +873,7 @@ test('other projects lists only five standalone published projects in order', as
       assert.ok(body.includes(`href="/${lang}/projects/"`));
       assert.ok(!body.includes('github.com'));
     }
-    assert.equal((await worker.fetch(request(`/${lang}/projects/`), env, {})).status, 303);
+    assert.equal((await worker.fetch(request(`/${lang}/projects/`), env, {})).status, 200);
   }
 });
 

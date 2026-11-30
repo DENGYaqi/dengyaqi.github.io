@@ -250,6 +250,7 @@ test('four-language local controls do not leak addresses, keys or commands and r
   for (const lang of ['zh','en','ja','fr']) {
     const html = await (await f.call(`/${lang}/projects/${projectId}/`, {}, 'owner')).text();
     assert.ok(html.includes(localCopy[lang].start)); assert.match(html, /data-local-launch=/);
+    assert.match(html,new RegExp(`<div class="actions"><form[\\s\\S]*?</form><a class="button" data-local-retry hidden>[\\s\\S]*?</a><a class="button" data-local-setup href="/${lang}/local-launch/setup/">${localCopy[lang].setup}</a></div>`));
     assert.doesNotMatch(html, /127\.0\.0\.1|npipe:|PRIVATE_KEY|yaqi-local:\/\/|docker start/);
     assert.doesNotMatch(await (await f.call(`/${lang}/projects/${projectId}/`)).text(), /data-local-launch=/);
     assert.equal((await f.call(`/${lang}/local-launch/setup/`, {}, 'owner')).status, 200);
@@ -403,7 +404,7 @@ test('browser flow requires a real user click, prevents duplicate submits and cl
   const button = {}, status = {}, help = {}, retry = { hidden: true, removeAttribute() { delete this.href; }, click() { clicks++; } };
   const form = { querySelector: () => button, addEventListener: (_, fn) => { submit = fn; } };
   const panel = { dataset: { localLaunch: path, working: 'working', sent: 'sent', error: 'error', expired: 'expired' }, querySelector: key => ({ form, '[role=status]': status, '[data-local-retry]': retry, '[data-local-help]': help })[key] };
-  runInNewContext(localClient, { document: { querySelectorAll: selector => selector === '[data-local-launch]' ? [panel] : [] }, fetch: () => new Promise(resolve => { resolveFetch = resolve; }), FormData: class {}, URLSearchParams: class {}, Date, clearTimeout() {}, setTimeout(fn) { expire = fn; } });
+  runInNewContext(localClient, { document: { querySelectorAll: selector => selector === '[data-local-launch]' ? [panel] : [], addEventListener() {} }, fetch: () => new Promise(resolve => { resolveFetch = resolve; }), FormData: class {}, URLSearchParams: class {}, Date, clearTimeout() {}, setTimeout(fn) { expire = fn; } });
   const first = submit({ preventDefault() {} }); await submit({ preventDefault() {} }); assert.equal(button.disabled,true);
   resolveFetch(Response.json({ uri: await uri(), expires_at: now()+60 })); await first;
   assert.equal(clicks,0); assert.equal(button.disabled,false); assert.equal(button.hidden,true); assert.equal(retry.hidden,false); assert.equal(status.textContent,'sent');

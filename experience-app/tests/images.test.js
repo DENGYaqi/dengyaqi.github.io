@@ -13,7 +13,7 @@ test('image sizing contains landscape, portrait, square and long images without 
   assert.equal(fitImage(100,100,Infinity,400), null);
 });
 
-test('page viewer groups and deduplicates project media, restores focus, handles errors and backdrop', () => {
+test('page viewer enlarges only the clicked image, restores focus and handles errors and backdrop', () => {
   let document;
   class Element extends EventTarget {
     style = {}; dataset = {}; children = []; attributes = {}; hidden = true; classes = new Set(); isConnected = true;
@@ -32,7 +32,7 @@ test('page viewer groups and deduplicates project media, restores focus, handles
   document = new Element();
   document.body = { clientWidth:985 };
   const viewer = new Element(); viewer.dataset = { original:'Original',fit:'Fit' };
-  const controls = Object.fromEntries(['img','[data-image-viewport]','[data-image-dots]','[data-image-size]','[data-image-error]','[data-image-close]'].map(key=>[key,new Element()]));
+  const controls = Object.fromEntries(['img','[data-image-viewport]','[data-image-error]','[data-image-close]'].map(key=>[key,new Element()]));
   controls.img.naturalWidth = 1200; controls.img.naturalHeight = 2400;
   viewer.querySelector = key => controls[key];
   const links = [['a','/a'],['a','/b'],['a','/a'],['other','/foreign']].map(([group,href]) => {
@@ -54,16 +54,13 @@ test('page viewer groups and deduplicates project media, restores focus, handles
   stage.clientWidth=240;window.emit('resize');assert.equal(stage.style.height,'135px');
   assert.ok(links[0].emit('click',{button:0}).defaultPrevented);
   assert.equal(viewer.open,true);assert.equal(opened,links[0]);assert.equal(controls.img.src,'/a');
-  const dots = controls['[data-image-dots]'];assert.equal(dots.children.length,2);
-  dots.children[1].emit('click');assert.equal(controls.img.src,'/b');
-  controls['[data-image-size]'].emit('click');assert.equal(controls.img.style.width,'');assert.equal(controls['[data-image-size]'].textContent,'Fit');
-  viewer.emit('keydown',{key:'ArrowLeft'});assert.equal(controls.img.src,'/b');
-  controls['[data-image-size]'].emit('click');viewer.emit('keydown',{key:'ArrowLeft'});assert.equal(controls.img.src,'/a');
+  viewer.emit('keydown',{key:'ArrowRight'});assert.equal(controls.img.src,'/a');
   controls.img.emit('error');assert.equal(controls['[data-image-error]'].hidden,false);
   controls['[data-image-close]'].emit('click');assert.equal(viewer.open,false);assert.equal(controls.img.src,undefined);
   assert.equal(document.activeElement,links[0]);assert.deepEqual(restored,[10,900]);
-  links[3].emit('click',{button:0});assert.equal(dots.children.length,0);assert.equal(controls.img.src,'/foreign');
+  links[1].emit('click',{button:0});assert.equal(controls.img.src,'/b');viewer.close();
+  links[3].emit('click',{button:0});assert.equal(controls.img.src,'/foreign');
   controls.img.naturalWidth=1280;controls.img.naturalHeight=720;controls.img.emit('load');
-  assert.ok(parseFloat(controls.img.style.width) <= 985 * .96 - 34);
+  assert.ok(parseFloat(controls.img.style.width) <= 985 * .96);
   viewer.emit('click',{clientX:0,clientY:0});assert.equal(viewer.open,false);
 });
