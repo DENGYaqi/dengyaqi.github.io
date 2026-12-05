@@ -593,7 +593,7 @@ test('showcase metadata icons are opt-in, decorative, and preserve escaped conte
     assert.equal(result.status, 200);
     const html = await result.text();
     assert.equal((html.match(/class="showcase-meta-icon"/g) || []).length, 5);
-    assert.equal((html.match(/aria-hidden="true" focusable="false"/g) || []).length, 5);
+    assert.equal((html.match(/class="showcase-meta-icon"[^>]*aria-hidden="true" focusable="false"/g) || []).length, 5);
     assert.ok(html.includes('class="showcase-facts showcase-facts-icons"'));
     assert.ok(!html.includes(`Summary ${lang}`));
     assert.ok(html.includes('View &lt;details&gt;'));

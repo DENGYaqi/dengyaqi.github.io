@@ -74,7 +74,7 @@ test('all confidential cards keep original covers and descriptions with disabled
 class Element extends EventTarget {
   dataset={};children=[];attributes={};hidden=false;isConnected=true;
   setAttribute(k,v){this.attributes[k]=v;}
-  replaceChildren(){this.children=[];}
+  replaceChildren(...children){this.children=children;}
   append(child){this.children.push(child);}
   focus(){this.focused=true;}
   showModal(){this.open=true;}
@@ -124,6 +124,32 @@ test('setup opens above project details, preserves the project and fails closed 
   assert.ok(dialogs[0].open);assert.equal(dialogs[0].scrollTop,420);assert.equal(dialogs[0].controls['[data-project-content]'].children.length,1);assert.ok(setup.focused);
   doc.emit('click',{target:setup});pending[2].resolve({ok:false,url:setup.href,text:async()=>'denied'});await flush();
   assert.equal(dialogs[1].controls['[role=status]'].textContent,'Error');assert.ok(!dialogs[1].controls['[data-project-fallback]'].hidden);assert.ok(dialogs[0].open);
+});
+
+test('access requests submit inside the dialog, retain errors, prevent duplicate submits and restore the original location',async()=>{
+  const doc=new Element(),dialog=new Element(),content=new Element(),status=new Element(),fallback=new Element(),close=new Element();
+  dialog.dataset={projectDialog:'request',loading:'Loading request',error:'Request unavailable'};
+  dialog.querySelector=s=>({'[data-project-content]':content,'[role=status]':status,'[data-project-fallback]':fallback,'[data-project-close]':close})[s];
+  doc.querySelectorAll=()=>[dialog];doc.importNode=x=>x;
+  const pending=[];let restored;
+  class Parser{parseFromString(text){return{querySelector:s=>s==='[data-request-article]'?{dataset:{title:'Request'},state:text}:null};}}
+  runInNewContext(detailsClient,{document:doc,window:{scrollX:0,scrollY:1250,scrollTo:(...args)=>restored=args},location:{origin:'https://portal.example.com'},fetch:(url,options)=>new Promise((resolve,reject)=>pending.push({url,options,resolve,reject})),DOMParser:Parser,URL,URLSearchParams,FormData:class{constructor(form){this.fields=form.fields;}[Symbol.iterator](){return this.fields[Symbol.iterator]();}},Event,CustomEvent,AbortController,AbortSignal});
+  const link=new Element();link.href='https://portal.example.com/zh/request-access/?next=%2Fzh%2Fprojects%2F';link.closest=s=>s==='[data-request-access]'?link:null;
+  doc.emit('click',{target:link});assert.ok(dialog.open);assert.ok(close.focused);
+  const reply=(state,status=200)=>({ok:status===200,status,url:link.href,text:async()=>state});
+  pending[0].resolve(reply('form'));await flush();assert.equal(content.children[0].state,'form');
+  const form=new Element(),button=new Element();form.action='https://portal.example.com/zh/request-access/';form.matches=s=>s==='[data-request-form]';form.querySelector=()=>button;
+  form.fields=[['email','review@example.com'],['reason','Review request'],['csrf','form-token'],['project_id','one'],['project_id','two']];
+  dialog.emit('submit',{target:form});dialog.emit('submit',{target:form});
+  assert.equal(pending.length,2);assert.equal(button.disabled,true);
+  assert.equal(pending[1].options.method,'POST');assert.equal(pending[1].options.credentials,'same-origin');
+  assert.deepEqual(pending[1].options.body.getAll('project_id'),['one','two']);assert.equal(pending[1].options.body.get('csrf'),'form-token');
+  pending[1].resolve(reply('validation',400));await flush();assert.ok(dialog.open);assert.equal(content.children[0].state,'validation');assert.equal(button.disabled,false);
+  dialog.emit('submit',{target:form});pending[2].reject(new Error('offline'));await flush();
+  assert.equal(content.children[0].state,'validation');assert.equal(status.textContent,'Request unavailable');assert.equal(status.hidden,false);assert.equal(button.disabled,false);
+  dialog.emit('submit',{target:form});pending[3].resolve(reply('csrf-refresh',403));await flush();assert.equal(content.children[0].state,'csrf-refresh');
+  dialog.emit('submit',{target:form});pending[4].resolve(reply('received'));await flush();assert.equal(content.children[0].state,'received');assert.ok(dialog.open);
+  close.emit('click');assert.equal(content.children.length,0);assert.ok(link.focused);assert.deepEqual(restored,[0,1250]);
 });
 
 test('launch controls initialize on modal load and stop refreshing after the modal is removed',async()=>{

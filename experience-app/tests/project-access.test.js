@@ -56,6 +56,8 @@ test('confidential cards keep their presentation while anonymous and ordinary ac
       for (const id of [f.media, f.icon]) assert.ok(list.includes(`src="/media/${id}"`));
       assert.doesNotMatch(list, /data-project-detail/);
       assert.match(list, /<button class="showcase-link" type="button" disabled>/);
+      assert.match(list, /data-request-access href=/);
+      assert.match(list, /data-project-dialog="request"/);
       const glossary = await f.call(`${path(projectId, lang)}glossary/`, {}, who);
       assert.equal(glossary.status, who ? 403 : 401);
     }
@@ -68,6 +70,27 @@ test('confidential cards keep their presentation while anonymous and ordinary ac
   assert.equal((await f.post(`/api/projects/${projectId}/launch`)).status, 403);
   for (const lang of langs) assert.equal((await f.call(path(projectId, lang), {}, 'owner')).status, 200);
   assert.equal((await f.call(`/media/${f.media}`, {}, 'owner')).status, 200);
+});
+
+test('request article preserves escaped input and selected projects on validation errors without authorizing access', async t => {
+  const f = await fixture(t);
+  const endpoint = '/zh/request-access/';
+  const page = await f.call(endpoint+'?next='+encodeURIComponent(path()), {}, null);
+  const cookie = page.headers.get('Set-Cookie').split(';')[0];
+  const html = await page.text();
+  assert.match(html, /data-request-article/);
+  assert.match(html, /<form data-request-form/);
+  const csrf = html.match(/name="csrf" value="([^"]+)"/)[1];
+  const response = await f.call(endpoint,{method:'POST',headers:{Cookie:cookie},body:new URLSearchParams({csrf,next:path(),email:'bad"><script>alert(1)</script>',reason:'<notes>Review</notes>',project_id:second})},null);
+  assert.equal(response.status,400);
+  const error = await response.text();
+  assert.match(error,/role="alert"/);
+  assert.match(error,/bad&quot;&gt;&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.match(error,/&lt;notes&gt;Review&lt;\/notes&gt;/);
+  assert.ok(error.includes(`value="${second}" checked`));
+  assert.ok(!error.includes(`value="${projectId}" checked`));
+  assert.equal(f.sqlite.prepare('SELECT count(*) AS n FROM access_requests').get().n,0);
+  assert.equal((await f.call(path())).status,403);
 });
 
 test('approval grants only selected requested projects and preserves an existing account password and session', async t => {

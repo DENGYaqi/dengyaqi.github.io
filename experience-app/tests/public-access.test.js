@@ -5,7 +5,7 @@ import { runtimeFixture, projectId } from './runtime-fixture.mjs';
 const langs = ['zh', 'en', 'ja', 'fr'];
 const confidentialId = '996a48dd-8852-4f7c-bd5b-0e36b8d9ac39';
 
-test('anonymous portfolio has four navigation links, public case studies and no account or launch controls', async t => {
+test('anonymous portfolio has four navigation links, public case studies and no privileged controls', async t => {
   const f = await runtimeFixture();
   t.after(() => f.sqlite.close());
   const translations = Object.fromEntries(langs.map(lang => [lang, { title: `Project ${lang}`, body: 'Legacy private text', detail: { intro: 'Public introduction', sections: [] } }]));
@@ -32,6 +32,32 @@ test('anonymous portfolio has four navigation links, public case studies and no 
   for (const action of ['launch', 'local-launch']) assert.equal((await f.call(`/api/projects/${projectId}/${action}`, { method: 'POST' }, null)).status, 401);
   assert.equal((await f.call('/zh/projects/', { headers: { Cookie: 'yaqi_session=invalid' } }, null)).status, 200);
   assert.equal((await f.call('/')).headers.get('Location'), '/zh/experiences/');
+});
+
+test('header settings offers sign-in anonymously and protected sign-out for both logged-in roles in all languages', async t => {
+  const f = await runtimeFixture();
+  t.after(() => f.sqlite.close());
+  for (const lang of langs) {
+    for (const who of [null,'guest','owner']) {
+      const route = `/${lang}/experiences/`;
+      const html = await (await f.call(route, {}, who)).text();
+      const menu = html.match(/<details class="settings-menu">([\s\S]*?)<\/details>/)?.[1];
+      assert.ok(menu);
+      assert.match(menu, /<summary aria-label="[^"]+"[^>]*><svg/);
+      if (!who) {
+        assert.ok(menu.includes(`href="/${lang}/login/?next=${encodeURIComponent(route)}"`));
+        assert.doesNotMatch(menu, /logout|name="csrf"/);
+      } else {
+        assert.ok(menu.includes(`action="/${lang}/logout/"`));
+        assert.ok(menu.includes(`value="${f.sessions[who].csrf_token}"`));
+        assert.doesNotMatch(menu, /href="[^\"]*\/login\//);
+      }
+    }
+  }
+  assert.equal((await f.post('/zh/logout/', {csrf:'wrong'})).status,403);
+  assert.equal((await f.post('/zh/logout/')).status,303);
+  const html = await (await f.call('/zh/experiences/')).text();
+  assert.match(html, /class="settings-options"><a href="\/zh\/login\//);
 });
 
 test('anonymous media is limited to selected, project-owned published images; confidential details and legacy files remain private', async t => {

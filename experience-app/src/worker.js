@@ -51,6 +51,12 @@ function languageMenu(lang, hrefFor) {
   const options = languages.map(code => `<a href="${url(hrefFor(code))}" lang="${code}"${code === lang ? ' class="active" aria-current="page"' : ''}>${languageLabels[code][1]}</a>`).join('');
   return `<details class="language-menu"><summary aria-label="${copy[lang].switchLanguage}">${languageLabels[lang][0]}</summary><div class="language-options">${options}</div></details>`;
 }
+function settingsMenu(lang, token, path) {
+  const c = copy[lang];
+  const label = { zh: '设置', en: 'Settings', ja: '設定', fr: 'Paramètres' }[lang];
+  const action = token ? `<form method="post" action="/${lang}/logout/">${hiddenCsrf(token)}<button type="submit">${c.logout}</button></form>` : `<a href="/${lang}/login/?next=${encodeURIComponent(safeNext(path, lang))}">${c.auth.submit}</a>`;
+  return `<details class="settings-menu"><summary aria-label="${label}" title="${label}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9.5 3 9 5.2 7.5 6 5.4 5.4 3 9.6l1.6 1.6v1.6L3 14.4l2.4 4.2L7.5 18l1.5.8.5 2.2h5l.5-2.2 1.5-.8 2.1.6 2.4-4.2-1.6-1.6v-1.6L21 9.6l-2.4-4.2-2.1.6-1.5-.8-.5-2.2Z"/><circle cx="12" cy="12" r="3"/></svg></summary><div class="settings-options">${action}</div></details>`;
+}
 const imageFitLabels = { zh: '适应窗口', en: 'Fit to window', ja: '画面に合わせる', fr: 'Adapter à la fenêtre' };
 const detailCopy = {
   zh: { loading: '正在打开项目详情…', error: '详情暂时无法加载，请重试或重新登录。', fallback: '打开项目页面', close: '关闭项目详情', screenshots: '界面与流程', image: '点击查看完整截图', demo: '查看操作演示', scope: '展示说明' },
@@ -58,17 +64,30 @@ const detailCopy = {
   ja: { loading: '詳細を読み込み中…', error: '詳細を読み込めません。再試行または再ログインしてください。', fallback: 'プロジェクトページを開く', close: '詳細を閉じる', screenshots: '画面と操作の流れ', image: '画像を拡大', demo: '操作デモを見る', scope: '展示について' },
   fr: { loading: 'Ouverture du projet…', error: 'Impossible de charger les détails. Réessayez ou reconnectez-vous.', fallback: 'Ouvrir la page du projet', close: 'Fermer les détails', screenshots: 'Écrans et parcours', image: 'Agrandir la capture', demo: 'Voir la démonstration', scope: 'À propos de la démonstration' },
 };
+const requestDialogCopy = {
+  zh: { loading: '正在打开申请…', error: '申请暂时无法处理，请重试。', fallback: '打开申请页面' },
+  en: { loading: 'Opening request…', error: 'Could not process the request. Please try again.', fallback: 'Open request page' },
+  ja: { loading: '申請を読み込み中…', error: '申請を処理できません。再試行してください。', fallback: '申請ページを開く' },
+  fr: { loading: 'Ouverture de la demande…', error: 'Impossible de traiter la demande. Réessayez.', fallback: 'Ouvrir la page de demande' },
+};
+function projectDialogs(lang, kinds) {
+  const c = copy[lang], d = detailCopy[lang];
+  return kinds.length ? kinds.map(kind => {
+    const labels = kind === 'request' ? requestDialogCopy[lang] : d;
+    const title = kind === 'setup' ? localCopy[lang].setup : kind === 'request' ? requestsCopy[lang].title : c.projects;
+    return `<dialog class="project-dialog${kind === 'project' ? '' : ` ${kind}-dialog`}" data-project-dialog="${kind}" data-loading="${labels.loading}" data-error="${labels.error}" aria-label="${title}"><button type="button" class="project-close" data-project-close autofocus aria-label="${kind === 'project' ? d.close : c.demoClose}"><span aria-hidden="true">×</span></button><p class="project-load" role="status" aria-live="polite"></p><a class="project-load" data-project-fallback hidden>${kind === 'setup' ? localCopy[lang].setup : labels.fallback}</a><div data-project-content></div></dialog>`;
+  }).join('') + '<script src="/project-details.js" defer></script>' : '';
+}
 function page(lang, title, body, admin = false, path = `/${lang}/projects/`, token = '') {
   const c = copy[lang];
   const hasDetails = body.includes('data-project-detail') || body.includes('data-local-setup');
+  const hasRequest = body.includes('data-request-access');
   const hasImages = hasDetails || body.includes('data-image-group=') || body.includes('data-demo=');
-  const d = detailCopy[lang];
-  const detailDialog = hasDetails ? ['project','setup'].map(kind => `<dialog class="project-dialog${kind === 'setup' ? ' setup-dialog' : ''}" data-project-dialog="${kind}" data-loading="${d.loading}" data-error="${d.error}" aria-label="${kind === 'setup' ? localCopy[lang].setup : c.projects}"><button type="button" class="project-close" data-project-close autofocus aria-label="${kind === 'setup' ? c.demoClose : d.close}"><span aria-hidden="true">×</span></button><p class="project-load" role="status" aria-live="polite"></p><a class="project-load" data-project-fallback hidden>${kind === 'setup' ? localCopy[lang].setup : d.fallback}</a><div data-project-content></div></dialog>`).join('') + '<script src="/project-details.js" defer></script>' + (body.includes('src="/local-launch.js"') ? '' : '<script src="/local-launch.js" defer></script>') : '';
+  const detailDialog = projectDialogs(lang, [...(hasDetails ? ['project','setup'] : []), ...(hasRequest ? ['request'] : [])]) + (hasDetails && !body.includes('src="/local-launch.js"') ? '<script src="/local-launch.js" defer></script>' : '');
   const imageError = { zh: '图片加载失败，请刷新或重新登录后重试。', en: 'Image unavailable. Refresh or sign in again.', ja: '画像を読み込めません。再読み込みまたは再ログインしてください。', fr: 'Image indisponible. Actualisez ou reconnectez-vous.' }[lang];
   const viewer = hasImages ? `<dialog class="image-viewer" data-image-dialog aria-label="${c.demoZoom}"><button type="button" class="image-close" data-image-close autofocus aria-label="${c.demoClose}"><span aria-hidden="true">×</span></button><p data-image-error role="status" hidden>${imageError}</p><div class="image-viewport" data-image-viewport tabindex="0"><img alt="" draggable="false"></div></dialog><script src="/images.js" defer></script>` : '';
   const langs = languageMenu(lang, code => path.replace(/^\/(zh|en|ja|fr)\//, `/${code}/`));
-  const logoutForm = token ? `<form method="post" action="/${lang}/logout/">${hiddenCsrf(token)}<button class="nav-logout" type="submit">${c.logout}</button></form>` : '';
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${escapeHtml(title)} · ${c.site}</title><link rel="stylesheet" href="/style.css"></head><body><header><strong>${c.site}<span class="dot">.</span></strong><nav aria-label="${c.projects}"><a href="/${lang}/experiences/">${c.experiences}</a><a href="/${lang}/projects/education/">${c.education}</a><a href="/${lang}/projects/">${c.otherProjects}</a>${admin ? `<a href="/${lang}/admin/accounts/">${c.auth.accounts}</a><a href="/${lang}/admin/requests/">${requestsCopy[lang].adminTitle}</a><a href="/${lang}/admin/runtime-grants/">${launchCopy[lang].grants}</a>` : ''}<a href="${publicOrigin}/${lang}/">${c.back}</a>${logoutForm}</nav><div class="language" aria-label="${c.switchLanguage}">${langs}</div></header><main>${body}</main>${detailDialog}${viewer}<footer>${c.site} · ${c.projects}</footer></body></html>`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${escapeHtml(title)} · ${c.site}</title><link rel="stylesheet" href="/style.css"></head><body><header><strong>${c.site}<span class="dot">.</span></strong><nav aria-label="${c.projects}"><a href="/${lang}/experiences/">${c.experiences}</a><a href="/${lang}/projects/education/">${c.education}</a><a href="/${lang}/projects/">${c.otherProjects}</a>${admin ? `<a href="/${lang}/admin/accounts/">${c.auth.accounts}</a><a href="/${lang}/admin/requests/">${requestsCopy[lang].adminTitle}</a><a href="/${lang}/admin/runtime-grants/">${launchCopy[lang].grants}</a>` : ''}<a href="${publicOrigin}/${lang}/">${c.back}</a></nav><div class="header-actions"><div class="language" aria-label="${c.switchLanguage}">${langs}</div>${settingsMenu(lang, token, path)}</div></header><main>${body}</main>${detailDialog}${viewer}<footer>${c.site} · ${c.projects}</footer></body></html>`;
 }
 
 const requestsCopy = {
@@ -86,20 +105,25 @@ const accessCopy = {
 
 function accessRequired(lang, path, admin = false, token = '') {
   const a = accessCopy[lang], next = encodeURIComponent(path);
-  return response(page(lang, a.confidential, `<h1>${a.confidential}</h1><p>${a.denied}</p><div class="actions"><a class="showcase-link" href="/${lang}/request-access/?next=${next}">${requestsCopy[lang].link}</a><a href="/${lang}/login/?next=${next}">${a.login}</a></div>`, admin, path, token), 403);
+  return response(page(lang, a.confidential, `<h1>${a.confidential}</h1><p>${a.denied}</p><div class="actions"><a class="showcase-link" data-request-access href="/${lang}/request-access/?next=${next}">${requestsCopy[lang].link}</a><a href="/${lang}/login/?next=${next}">${a.login}</a></div>`, admin, path, token), 403);
 }
 
 function loginPage(lang, next, csrf, error = '') {
   const c = copy[lang], a = c.auth;
   const languagesNav = languageMenu(lang, code => `/${code}/login/?next=${encodeURIComponent(next.replace(/^\/(zh|en|ja|fr)\//, `/${code}/`))}`);
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${a.title} · ${c.site}</title><link rel="stylesheet" href="/style.css"></head><body class="login-page"><header><strong>${c.site}<span class="dot">.</span></strong><div class="language">${languagesNav}</div></header><main><div class="login-panel"><p class="eyebrow">${c.projects}</p><h1>${a.title}</h1><p class="muted">${a.intro}</p>${error ? `<div class="notice error" role="alert">${escapeHtml(error)}</div>` : ''}<form method="post" action="/${lang}/login/"><input type="hidden" name="next" value="${url(next)}">${hiddenCsrf(csrf)}<div class="field"><label for="email">${a.email}</label><input id="email" name="email" type="email" autocomplete="username" maxlength="254" required></div><div class="field"><label for="password">${a.password}</label><input id="password" name="password" type="password" autocomplete="current-password" required></div><button type="submit">${a.submit}</button></form><p><a href="/${lang}/request-access/?next=${encodeURIComponent(next)}">${requestsCopy[lang].link}</a></p><p><a href="${publicOrigin}/${lang}/">← ${c.back}</a></p></div></main></body></html>`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${a.title} · ${c.site}</title><link rel="stylesheet" href="/style.css"></head><body class="login-page"><header><strong>${c.site}<span class="dot">.</span></strong><div class="header-actions"><div class="language">${languagesNav}</div>${settingsMenu(lang, '', next)}</div></header><main><div class="login-panel"><p class="eyebrow">${c.projects}</p><h1>${a.title}</h1><p class="muted">${a.intro}</p>${error ? `<div class="notice error" role="alert">${escapeHtml(error)}</div>` : ''}<form method="post" action="/${lang}/login/"><input type="hidden" name="next" value="${url(next)}">${hiddenCsrf(csrf)}<div class="field"><label for="email">${a.email}</label><input id="email" name="email" type="email" autocomplete="username" maxlength="254" required></div><div class="field"><label for="password">${a.password}</label><input id="password" name="password" type="password" autocomplete="current-password" required></div><button type="submit">${a.submit}</button></form><p><a data-request-access href="/${lang}/request-access/?next=${encodeURIComponent(next)}">${requestsCopy[lang].link}</a></p><p><a href="${publicOrigin}/${lang}/">← ${c.back}</a></p></div></main>${projectDialogs(lang, ['request'])}</body></html>`;
 }
 
-function requestPage(lang, next, csrf, error = '', done = false, choices = []) {
+function requestPage(lang, next, csrf, error = '', done = false, choices = [], token = '', values = null) {
   const c = copy[lang], a = requestsCopy[lang];
-  const options = choices.map(item => `<label class="project-choice"><input type="checkbox" name="project_id" value="${url(item.id)}"${next.includes(item.id) || item.experience_keys.some(key => next.includes(`/work/${key}/`) || next.includes(`/experiences/${key}/`)) ? ' checked' : ''}>${escapeHtml(titleOf(item, lang))}</label>`).join('');
+  const options = choices.map(item => {
+    const selected = values ? values.projects.includes(item.id) : next.includes(item.id) || item.experience_keys.some(key => next.includes(`/work/${key}/`) || next.includes(`/experiences/${key}/`));
+    return `<label class="project-choice"><input type="checkbox" name="project_id" value="${url(item.id)}"${selected ? ' checked' : ''}>${escapeHtml(titleOf(item, lang))}</label>`;
+  }).join('');
   const languagesNav = languageMenu(lang, code => `/${code}/request-access/?next=${encodeURIComponent(next.replace(/^\/(zh|en|ja|fr)\//, `/${code}/`))}`);
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${a.title} · ${c.site}</title><link rel="stylesheet" href="/style.css"></head><body class="login-page"><header><strong>${c.site}<span class="dot">.</span></strong><div class="language">${languagesNav}</div></header><main><div class="login-panel"><p class="eyebrow">${c.projects}</p><h1>${a.title}</h1><p class="muted">${a.intro}</p>${error ? `<div class="notice error" role="alert">${escapeHtml(error)}</div>` : ''}${done ? `<div class="notice" role="status">${a.received}</div>` : `<form method="post" action="/${lang}/request-access/"><input type="hidden" name="next" value="${url(next)}">${hiddenCsrf(csrf)}<div class="field"><label for="email">${c.auth.email}</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" required></div>${options ? `<fieldset><legend>${accessCopy[lang].projects}</legend>${options}</fieldset>` : ''}<div class="field"><label for="reason">${a.reason}</label><textarea id="reason" name="reason" maxlength="1000" required></textarea></div><button type="submit">${a.send}</button></form>`}<p><a href="/${lang}/login/?next=${encodeURIComponent(next)}">← ${a.backLogin}</a></p><p><a href="${publicOrigin}/${lang}/">← ${c.back}</a></p></div></main></body></html>`;
+  const form = `<form data-request-form method="post" action="/${lang}/request-access/"><input type="hidden" name="next" value="${url(next)}">${hiddenCsrf(csrf)}<div class="field"><label for="request-email">${c.auth.email}</label><input id="request-email" name="email" type="email" autocomplete="email" maxlength="254" value="${escapeHtml(values?.email || '')}" required></div>${options ? `<fieldset><legend>${accessCopy[lang].projects}</legend>${options}</fieldset>` : ''}<div class="field"><label for="request-reason">${a.reason}</label><textarea id="request-reason" name="reason" maxlength="1000" required>${escapeHtml(values?.reason || '')}</textarea></div><button type="submit">${a.send}</button></form>`;
+  const article = `<div class="login-panel" data-request-article data-title="${a.title}"><p class="eyebrow">${c.projects}</p><h1>${a.title}</h1><p class="muted">${a.intro}</p>${error ? `<div class="notice error" role="alert">${escapeHtml(error)}</div>` : ''}${done ? `<div class="notice" role="status">${a.received}</div>` : form}<p><a href="/${lang}/login/?next=${encodeURIComponent(next)}">← ${a.backLogin}</a></p><p><a href="${publicOrigin}/${lang}/">← ${c.back}</a></p></div>`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${a.title} · ${c.site}</title><link rel="stylesheet" href="/style.css"></head><body class="login-page"><header><strong>${c.site}<span class="dot">.</span></strong><div class="header-actions"><div class="language">${languagesNav}</div>${settingsMenu(lang, token, next)}</div></header><main>${article}</main></body></html>`;
 }
 function projectFromRow(row) {
   return { ...row, translations: JSON.parse(row.translations), experience_keys: JSON.parse(row.experience_keys), education_keys: JSON.parse(row.education_keys ?? '[]') };
@@ -296,7 +320,7 @@ function projectShowcase(project, media, experience, lang, ref = {}, publicView 
         ${stack}
         ${summary ? `<p class="showcase-summary">${escapeHtml(summary)}</p>` : ''}
         ${body ? `<p class="showcase-description">${escapeHtml(body)}</p>` : ''}
-        ${locked ? `<div class="actions"><button class="showcase-link" type="button" disabled>${accessCopy[lang].confidential}</button>${requestableProject(project) ? `<a class="showcase-link request-project" href="/${lang}/request-access/?next=${encodeURIComponent(`/${lang}/projects/${project.id}/`)}">${requestsCopy[lang].link}</a>` : ''}</div>` : href ? `<a class="showcase-link" href="${href}"${detailAttribute}>${escapeHtml(presentation.link_label || c.open)} <span aria-hidden="true">→</span></a>` : ''}
+        ${locked ? `<div class="actions"><button class="showcase-link" type="button" disabled>${accessCopy[lang].confidential}</button>${requestableProject(project) ? `<a class="showcase-link request-project" data-request-access href="/${lang}/request-access/?next=${encodeURIComponent(`/${lang}/projects/${project.id}/`)}">${requestsCopy[lang].link}</a>` : ''}</div>` : href ? `<a class="showcase-link" href="${href}"${detailAttribute}>${escapeHtml(presentation.link_label || c.open)} <span aria-hidden="true">→</span></a>` : ''}
       </div>
     </div>
   </article>`;
@@ -579,7 +603,8 @@ export default {
         const next = safeNext(request.method === 'GET' ? requestUrl.searchParams.get('next') : null, lang);
         const csrf = formToken(request);
         const choices = (await projects(env.DB)).filter(requestableProject);
-        const render = (target, error = '', done = false) => requestPage(lang, target, csrf.token, error, done, choices);
+        let values = null;
+        const render = (target, error = '', done = false) => requestPage(lang, target, csrf.token, error, done, choices, session?.csrf_token, values);
         if (request.method === 'GET') return response(render(next), 200, 'text/html; charset=utf-8', csrf.cookie);
         if (request.method !== 'POST') return response('Method not allowed', 405, 'text/plain; charset=utf-8');
         let form;
@@ -588,6 +613,7 @@ export default {
           return response(render(next, copy[lang].csrf), 400, 'text/html; charset=utf-8', csrf.cookie);
         }
         const target = safeNext(form.get('next'), lang);
+        values = { email: String(form.get('email') || ''), reason: String(form.get('reason') || ''), projects: form.getAll('project_id') };
         if (!validFormToken(request, form.get('csrf'))) {
           console.warn('access request form rejected: csrf');
           return response(render(target, copy[lang].csrf), 403, 'text/html; charset=utf-8', csrf.cookie);
