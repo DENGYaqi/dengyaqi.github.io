@@ -50,6 +50,28 @@ test('public case studies preserve administrator launch controls, escape text an
 });
 
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
+test('business opening keeps two paragraphs before each owned image and stays ahead of the technical content',async t=>{
+  const f=await runtimeFixture();t.after(()=>f.sqlite.close());
+  const ids=Array.from({length:4},()=>crypto.randomUUID()),foreign=crypto.randomUUID(),other=crypto.randomUUID();f.addProject(other,'other');
+  for(const id of ids)f.sqlite.prepare('INSERT INTO media VALUES(?,?,?,?,0,?)').run(id,projectId,id,'image/png','');
+  f.sqlite.prepare('INSERT INTO media VALUES(?,?,?,?,0,?)').run(foreign,other,foreign,'image/png','');
+  const translations=Object.fromEntries(['zh','en','ja','fr'].map(lang=>[lang,{title:'Business',body:'Legacy',showcase:{stack:['FastAPI']},detail:{intro:'Platform introduction',lead_sections:ids.slice(0,3).map((id,i)=>({title:'Business group '+i,text:'First paragraph '+i+'\n\nSecond paragraph '+i,media_ids:[id,foreign]})),sections:[{title:'Technical implementation',text:'Existing technical copy',media_ids:[ids[3]]}]}}]));
+  f.sqlite.prepare('UPDATE projects SET translations=? WHERE id=?').run(JSON.stringify(translations),projectId);
+  for(const lang of ['zh','en','ja','fr']){
+    const result=await f.call(`/${lang}/projects/${projectId}/`,{},'owner'),html=await result.text();assert.equal(result.status,200);
+    let previous=-1;
+    for(const [index,id] of ids.slice(0,3).entries()){
+      const title=html.indexOf('<h2>Business group '+index+'</h2>'),text=html.indexOf('<p>First paragraph '+index+'</p><p>Second paragraph '+index+'</p>'),image=html.indexOf('src="/media/'+id+'"');
+      assert.ok(previous<title&&title<text&&text<image);previous=image;
+      assert.equal((html.match(new RegExp('src="/media/'+id+'"','g'))||[]).length,1);
+    }
+    assert.ok(previous<html.indexOf('class="project-tech"'));assert.ok(previous<html.indexOf('Platform introduction'));
+    assert.ok(html.includes('Existing technical copy'));assert.ok(!html.includes('/media/'+foreign));
+  }
+  f.env.MEDIA={get:async()=>({body:'image'})};assert.equal((await f.call('/media/'+ids[0],{},null)).status,200);
+  f.sqlite.prepare("UPDATE projects SET experience_keys='[\"ai_rd_lead\"]' WHERE id=?").run(projectId);
+  assert.equal((await f.call('/media/'+ids[0],{},null)).status,404);assert.equal((await f.call('/media/'+ids[0])).status,404);
+});
 test('all confidential cards keep original covers and descriptions with disabled details and no status notes',async()=>{
   const f=await runtimeFixture();
   const ids=['2bb8a5ae-b497-4c45-a279-50ee19109b70','2b8eb971-4a53-42c9-ab14-7c8cc464add3','43a4da5e-4e57-40e8-be84-4ce80ce29dd3','62e6cdbd-6489-4f96-aa81-9206a8fee920','996a48dd-8852-4f7c-bd5b-0e36b8d9ac39','1e6295f5-9be4-4a46-9a39-750ab34f74b0','2e620cce-393f-4d4f-bd53-927a56985c98','295ed9f8-e686-470a-a8f8-b74762f079ce','d2755fa2-c2e9-4436-af47-460f29b575d8','72bd06d1-33dc-42c4-a6dc-f2befb8bc4cd','de6f9d07-4e77-4954-b941-e5ff6de00141'];
