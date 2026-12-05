@@ -67,4 +67,5 @@ html:has(dialog[open]){overflow:hidden;scrollbar-gutter:stable}
 .image-viewer{width:fit-content;max-width:96vw;max-height:94dvh;margin:auto;padding:0;background:#171717;color:#f7f4ef;border:0;border-radius:10px;overflow:hidden;box-shadow:0 20px 80px #0009}.image-viewer .image-viewport{max-width:96vw;max-height:94dvh;overflow:hidden}.image-viewer .image-viewport img{max-width:96vw;max-height:94dvh;border-radius:0}
 .image-viewer [data-image-error]{max-width:25rem;color:#ffbd8a}.image-viewer a:focus-visible,[data-image-group]:focus-visible{outline:2px solid #ff9d36;outline-offset:3px}
 .image-viewport:focus-visible,.demo-viewport:focus-visible{outline:2px solid #ff9d36;outline-offset:2px}
+.project-choice{display:flex;align-items:flex-start;gap:.65rem;margin:.7rem 0;line-height:1.6}.project-choice input{width:auto;flex:none;margin:.35rem 0 0}.request-project{align-self:center}.admin-item fieldset{min-width:0}.admin-item form{max-width:100%}
 `;

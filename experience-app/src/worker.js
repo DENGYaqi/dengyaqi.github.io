@@ -14,11 +14,11 @@ import { handleLocalLaunch, localEnabled, localLaunchPanel, localCatalog } from 
 import localLaunchClient from './local-launch-client.js';
 import { localCopy } from './local-launch-copy.js';
 import { clearLoginAttempts, createSession, expiredCookie, formToken, hashPassword, newPassword, normalizeEmail, rateLimited, revokeSession, safeNext, sessionFromRequest, validCsrf, validFormToken, verifyPassword } from './auth.js';
+import { canViewProject, confidentialProject, grantedProjectIds, requestableProject } from './project-access.js';
 
 const MAX_ANONYMOUS_FORM_BYTES = 16 * 1024;
 const ID = '[0-9a-f-]{36}';
 const publicOrigin = 'https://dengyaqi.github.io';
-const confidentialProjectIds = new Set(['996a48dd-8852-4f7c-bd5b-0e36b8d9ac39', '295ed9f8-e686-470a-a8f8-b74762f079ce', 'd2755fa2-c2e9-4436-af47-460f29b575d8', '72bd06d1-33dc-42c4-a6dc-f2befb8bc4cd', 'de6f9d07-4e77-4954-b941-e5ff6de00141']);
 const headers = {
   'Cache-Control': 'private, no-store',
   'Content-Security-Policy': `default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self'; form-action 'self' ${publicOrigin}; base-uri 'none'; frame-ancestors 'none'`,
@@ -77,6 +77,17 @@ const requestsCopy = {
   ja: { link: '閲覧を申請', title: 'プロジェクトの閲覧申請', intro: 'メールアドレスと申請理由を入力してください。承認後、アカウントとパスワードをメールでお送りします。', reason: '申請理由', send: '申請する', received: '申請を受け付けました。審査後にメールでご連絡します。', backLogin: 'ログインに戻る', invalid: '有効なメールアドレスと1～1000文字の理由を入力してください。', adminTitle: '閲覧申請', pending: '審査中', approved: '承認済み', dismissed: '却下', approve: '承認してパスワードを発行', dismiss: '却下する', empty: '申請はありません。', source: '申請元', when: '申請日時' },
   fr: { link: 'Demander l’accès', title: 'Demander l’accès aux projets', intro: 'Indiquez votre e-mail et votre motif. Après validation, je vous enverrai moi-même vos identifiants.', reason: 'Motif de la demande', send: 'Envoyer la demande', received: 'Demande reçue. Je vous contacterai par e-mail après examen.', backLogin: 'Retour à la connexion', invalid: 'Saisissez un e-mail valide et un motif de 1 à 1000 caractères.', adminTitle: 'Demandes d’accès', pending: 'En attente', approved: 'Approuvée', dismissed: 'Refusée', approve: 'Approuver et créer un mot de passe', dismiss: 'Refuser', empty: 'Aucune demande.', source: 'Page demandée', when: 'Date de demande' },
 };
+const accessCopy = {
+  zh: { confidential: '保密项目', summary: '企业项目，仅向申请获批者开放详情。', denied: '此项目需申请并获批后查看，登录普通账号不会获得访问权限。', projects: '申请查看的项目', days: '有效天数（1–30 天）', approve: '批准所选项目', revoke: '撤销查看权限', expires: '授权到期时间', revoked: '已撤销', expired: '已到期', active: '有效', existing: '已有账号密码保持不变，请使用原账号登录。', instruction: '请将账号、获准项目、到期时间和登录入口发送到申请邮箱。', choose: '请选择至少一个项目。', login: '使用获批账号登录' },
+  en: { confidential: 'Confidential project', summary: 'Enterprise project. Details require an approved application.', denied: 'Apply and obtain approval for this project. Signing in alone does not grant access.', projects: 'Requested projects', days: 'Valid days (1–30)', approve: 'Approve selected projects', revoke: 'Revoke viewing access', expires: 'Access expires', revoked: 'Revoked', expired: 'Expired', active: 'Active', existing: 'Your existing password is unchanged. Sign in with your current account.', instruction: 'Email the account, approved projects, expiry and sign-in link to the applicant.', choose: 'Select at least one project.', login: 'Sign in with an approved account' },
+  ja: { confidential: '機密プロジェクト', summary: '企業プロジェクト。承認された申請者のみ詳細を閲覧できます。', denied: 'このプロジェクトの申請と承認が必要です。ログインだけでは閲覧できません。', projects: '閲覧を申請するプロジェクト', days: '有効日数（1〜30日）', approve: '選択したプロジェクトを承認', revoke: '閲覧権限を取り消す', expires: '有効期限', revoked: '取消済み', expired: '期限切れ', active: '有効', existing: '既存のパスワードは変更されません。現在のアカウントでログインしてください。', instruction: '申請メール宛にアカウント、承認項目、有効期限とログイン先を送ってください。', choose: 'プロジェクトを選択してください。', login: '承認されたアカウントでログイン' },
+  fr: { confidential: 'Projet confidentiel', summary: 'Projet d’entreprise. Détails réservés aux demandes approuvées.', denied: 'Une demande approuvée est nécessaire pour ce projet. La connexion seule ne donne pas accès.', projects: 'Projets demandés', days: 'Durée en jours (1–30)', approve: 'Approuver les projets sélectionnés', revoke: 'Révoquer l’accès', expires: 'Expiration de l’accès', revoked: 'Révoqué', expired: 'Expiré', active: 'Actif', existing: 'Le mot de passe existant reste inchangé. Utilisez votre compte actuel.', instruction: 'Envoyez au demandeur son compte, les projets autorisés, l’expiration et le lien de connexion.', choose: 'Sélectionnez au moins un projet.', login: 'Connexion avec un compte approuvé' },
+};
+
+function accessRequired(lang, path, admin = false, token = '') {
+  const a = accessCopy[lang], next = encodeURIComponent(path);
+  return response(page(lang, a.confidential, `<h1>${a.confidential}</h1><p>${a.denied}</p><div class="actions"><a class="showcase-link" href="/${lang}/request-access/?next=${next}">${requestsCopy[lang].link}</a><a href="/${lang}/login/?next=${next}">${a.login}</a></div>`, admin, path, token), 403);
+}
 
 function loginPage(lang, next, csrf, error = '') {
   const c = copy[lang], a = c.auth;
@@ -84,10 +95,11 @@ function loginPage(lang, next, csrf, error = '') {
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${a.title} · ${c.site}</title><link rel="stylesheet" href="/style.css"></head><body class="login-page"><header><strong>${c.site}<span class="dot">.</span></strong><div class="language">${languagesNav}</div></header><main><div class="login-panel"><p class="eyebrow">${c.projects}</p><h1>${a.title}</h1><p class="muted">${a.intro}</p>${error ? `<div class="notice error" role="alert">${escapeHtml(error)}</div>` : ''}<form method="post" action="/${lang}/login/"><input type="hidden" name="next" value="${url(next)}">${hiddenCsrf(csrf)}<div class="field"><label for="email">${a.email}</label><input id="email" name="email" type="email" autocomplete="username" maxlength="254" required></div><div class="field"><label for="password">${a.password}</label><input id="password" name="password" type="password" autocomplete="current-password" required></div><button type="submit">${a.submit}</button></form><p><a href="/${lang}/request-access/?next=${encodeURIComponent(next)}">${requestsCopy[lang].link}</a></p><p><a href="${publicOrigin}/${lang}/">← ${c.back}</a></p></div></main></body></html>`;
 }
 
-function requestPage(lang, next, csrf, error = '', done = false) {
+function requestPage(lang, next, csrf, error = '', done = false, choices = []) {
   const c = copy[lang], a = requestsCopy[lang];
+  const options = choices.map(item => `<label class="project-choice"><input type="checkbox" name="project_id" value="${url(item.id)}"${next.includes(item.id) || item.experience_keys.some(key => next.includes(`/work/${key}/`) || next.includes(`/experiences/${key}/`)) ? ' checked' : ''}>${escapeHtml(titleOf(item, lang))}</label>`).join('');
   const languagesNav = languageMenu(lang, code => `/${code}/request-access/?next=${encodeURIComponent(next.replace(/^\/(zh|en|ja|fr)\//, `/${code}/`))}`);
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${a.title} · ${c.site}</title><link rel="stylesheet" href="/style.css"></head><body class="login-page"><header><strong>${c.site}<span class="dot">.</span></strong><div class="language">${languagesNav}</div></header><main><div class="login-panel"><p class="eyebrow">${c.projects}</p><h1>${a.title}</h1><p class="muted">${a.intro}</p>${error ? `<div class="notice error" role="alert">${escapeHtml(error)}</div>` : ''}${done ? `<div class="notice" role="status">${a.received}</div>` : `<form method="post" action="/${lang}/request-access/"><input type="hidden" name="next" value="${url(next)}">${hiddenCsrf(csrf)}<div class="field"><label for="email">${c.auth.email}</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" required></div><div class="field"><label for="reason">${a.reason}</label><textarea id="reason" name="reason" maxlength="1000" required></textarea></div><button type="submit">${a.send}</button></form>`}<p><a href="/${lang}/login/?next=${encodeURIComponent(next)}">← ${a.backLogin}</a></p><p><a href="${publicOrigin}/${lang}/">← ${c.back}</a></p></div></main></body></html>`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${a.title} · ${c.site}</title><link rel="stylesheet" href="/style.css"></head><body class="login-page"><header><strong>${c.site}<span class="dot">.</span></strong><div class="language">${languagesNav}</div></header><main><div class="login-panel"><p class="eyebrow">${c.projects}</p><h1>${a.title}</h1><p class="muted">${a.intro}</p>${error ? `<div class="notice error" role="alert">${escapeHtml(error)}</div>` : ''}${done ? `<div class="notice" role="status">${a.received}</div>` : `<form method="post" action="/${lang}/request-access/"><input type="hidden" name="next" value="${url(next)}">${hiddenCsrf(csrf)}<div class="field"><label for="email">${c.auth.email}</label><input id="email" name="email" type="email" autocomplete="email" maxlength="254" required></div>${options ? `<fieldset><legend>${accessCopy[lang].projects}</legend>${options}</fieldset>` : ''}<div class="field"><label for="reason">${a.reason}</label><textarea id="reason" name="reason" maxlength="1000" required></textarea></div><button type="submit">${a.send}</button></form>`}<p><a href="/${lang}/login/?next=${encodeURIComponent(next)}">← ${a.backLogin}</a></p><p><a href="${publicOrigin}/${lang}/">← ${c.back}</a></p></div></main></body></html>`;
 }
 function projectFromRow(row) {
   return { ...row, translations: JSON.parse(row.translations), experience_keys: JSON.parse(row.experience_keys), education_keys: JSON.parse(row.education_keys ?? '[]') };
@@ -127,17 +139,18 @@ function publicImage(item, image) {
   return languages.some(lang => {
     const t = tr(item, lang), s = t.showcase || {}, d = t.detail;
     const ids = [s.cover_media_id, s.icon_media_id];
-    if (!confidentialProjectIds.has(item.id) && d) ids.push(...(s.slides || []).map(slide => slide.media_id), ...(d.media_ids || []), ...(d.sections || []).flatMap(section => section.media_ids || []));
+    if (confidentialProject(item)) ids.push(...(s.cover_only ? [] : s.slides || []).map(slide => slide.media_id));
+    else if (d) ids.push(...(s.slides || []).map(slide => slide.media_id), ...(d.media_ids || []), ...(d.sections || []).flatMap(section => section.media_ids || []));
     return ids.includes(image.id);
   });
 }
 function experience(key) { return experiences.find(item => item.key === key); }
 function experienceName(item, lang) { return item.title[lang] || item.title.zh; }
 function educationName(item, lang) { return educationSources[item.key]?.name || item.translations[lang]?.school || item.translations.zh?.school || item.key; }
-function cards(items, media, lang, publicView = false) {
+function cards(items, media, lang, publicView = false, access = {}) {
   const c = copy[lang];
   if (!items.length) return `<p class="muted">${c.empty}</p>`;
-  return `<div class="work-showcases other-projects">${items.map(item => projectShowcase(item, media, {}, lang, {}, publicView)).join('')}</div>`;
+  return `<div class="work-showcases other-projects">${items.map(item => projectShowcase(item, media, {}, lang, {}, publicView, access)).join('')}</div>`;
 }
 
 async function showcaseMedia(db, ids) {
@@ -194,14 +207,14 @@ function academicDetails(id, lang) {
   return `<section class="academic-details" aria-labelledby="academic-heading"><h2 id="academic-heading">${c.heading}</h2>${papers ? `<p class="academic-label">${c.originalTitle}</p>${papers}` : ''}<dl class="academic-facts">${fields.filter(([, value]) => value).map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>${supervisors}${info.supervision ? `<p class="academic-links">${externalLink(info.supervision, c.supervision)}</p>` : ''}</section>`;
 }
 
-async function otherProjectsPage(db, lang, publicView = false) {
+async function otherProjectsPage(db, lang, publicView = false, access = {}) {
   const c = copy[lang];
   const items = (await projects(db)).filter(item => !item.experience_keys.length && !item.education_keys.length);
   const media = await showcaseMedia(db, items.map(item => item.id));
-  return `<div class="work-hero"><span class="work-label">OTHER PROJECTS</span><h1>${c.otherProjects}</h1></div><section aria-label="${c.otherProjects}">${cards(items, media, lang, publicView)}</section>`;
+  return `<div class="work-hero"><span class="work-label">OTHER PROJECTS</span><h1>${c.otherProjects}</h1></div><section aria-label="${c.otherProjects}">${cards(items, media, lang, publicView, access)}</section>`;
 }
 
-async function workTimeline(db, lang, publicView = false) {
+async function workTimeline(db, lang, publicView = false, access = {}) {
   const c = copy[lang];
   const details = await workEntries(db);
   const published = new Map((await projects(db)).map(item => [item.id, item]));
@@ -214,7 +227,7 @@ async function workTimeline(db, lang, publicView = false) {
     const tags = (item.tags || []).map(tag => `<span class="work-tag">${escapeHtml(tag)}</span>`).join('');
     const showcases = (content?.projects || []).map(ref => {
       const linked = published.get(ref.project_id);
-      return projectShowcase(linked?.experience_keys.includes(item.key) ? linked : null, media, item, lang, ref, publicView);
+      return projectShowcase(linked?.experience_keys.includes(item.key) ? linked : null, media, item, lang, ref, publicView, access);
     }).join('');
     return `<article id="work-${url(item.key)}" class="work-timeline-item"><div class="work-timeline-card"><div class="work-heading"><div><h2>${escapeHtml(experienceName(item, lang))}</h2><p class="work-company">${escapeHtml(item.company[lang] || item.company.zh)}</p></div><span class="work-date">${escapeHtml(date)}</span></div><p class="work-description">${escapeHtml(description)}</p><div class="work-tags">${tags}</div></div>${showcases ? `<section class="work-showcases" aria-label="${c.relatedProjects}">${showcases}</section>` : ''}</article>`;
   }).join('');
@@ -244,24 +257,25 @@ function showcaseMetaIcon(index) {
   return `<svg class="showcase-meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[index]}</svg>`;
 }
 
-function projectShowcase(project, media, experience, lang, ref = {}, publicView = false) {
+function projectShowcase(project, media, experience, lang, ref = {}, publicView = false, access = {}) {
   const t = project ? tr(project, lang) : {}, c = copy[lang];
-  const confidential = confidentialProjectIds.has(project?.id);
+  const confidential = confidentialProject(project);
+  const locked = confidential && !access.admin && !(requestableProject(project) && access.granted?.has(project.id));
   const presentation = t.showcase || {};
-  const photos = media.filter(photo => photo.project_id === project?.id && (!publicView || publicImage(project, photo)));
+  const photos = media.filter(photo => photo.project_id === project?.id && (!(publicView || locked) || publicImage(project, photo)));
   const icon = photos.find(photo => photo.id === presentation.icon_media_id);
   const preferred = presentation.cover_media_id || (Array.isArray(t.modules) ? t.modules.find(module => module.poster_id)?.poster_id : null);
   const cover = photos.find(photo => photo.id === preferred) || photos.find(photo => photo !== icon);
   const title = t.title || ref.title?.[lang] || ref.title?.zh || c.noTitle;
   const source = experience.source || (experience.key ? `work-${experience.key}` : '');
-  const href = project && !confidential && (!publicView || t.detail) ? `/${lang}/projects/${url(project.id)}/${source ? `?from=${url(source)}` : ''}` : '';
+  const href = project && !locked && (!publicView || t.detail) ? `/${lang}/projects/${url(project.id)}/${source ? `?from=${url(source)}` : ''}` : '';
   const detailAttribute = t.detail ? ' data-project-detail' : '';
   const date = presentation.date || (typeof experience.date === 'object' ? experience.date[lang] || experience.date.zh : experience.date);
   const tags = (Array.isArray(presentation.tags) ? presentation.tags : []).map(tag => `<span>${escapeHtml(tag)}</span>`).join('');
   const withIcons = presentation.metadata_icons === true;
   const facts = [presentation.type, presentation.platform, date, presentation.role].map((value, index) => value ? `<li>${withIcons ? `${showcaseMetaIcon(index)}<span>${escapeHtml(value)}</span>` : escapeHtml(value)}</li>` : '').join('');
   const stack = Array.isArray(presentation.stack) && presentation.stack.length ? `<p class="showcase-stack${withIcons ? ' showcase-stack-icons' : ''}">${withIcons ? `${showcaseMetaIcon(4)}<span>` : ''}${presentation.stack.map(escapeHtml).join(' · ')}${withIcons ? '</span>' : ''}</p>` : '';
-  const body = presentation.description || (publicView ? t.detail?.intro : String(t.body || '').split(/\n\s*\n/)[0]);
+  const body = presentation.description || (publicView || locked ? t.detail?.intro : String(t.body || '').split(/\n\s*\n/)[0]);
   const summary = presentation.summary ?? (t.summary || c.pending);
   const slides = project && !presentation.cover_only ? showcaseSlides(project, photos, lang) : [];
   return `<article class="project-showcase">
@@ -282,13 +296,13 @@ function projectShowcase(project, media, experience, lang, ref = {}, publicView 
         ${stack}
         ${summary ? `<p class="showcase-summary">${escapeHtml(summary)}</p>` : ''}
         ${body ? `<p class="showcase-description">${escapeHtml(body)}</p>` : ''}
-        ${confidential ? `<button class="showcase-link" type="button" disabled>${{zh:'保密项目',en:'Confidential project',ja:'機密プロジェクト',fr:'Projet confidentiel'}[lang]}</button>` : href ? `<a class="showcase-link" href="${href}"${detailAttribute}>${escapeHtml(presentation.link_label || c.open)} <span aria-hidden="true">→</span></a>` : ''}
+        ${locked ? `<div class="actions"><button class="showcase-link" type="button" disabled>${accessCopy[lang].confidential}</button>${requestableProject(project) ? `<a class="showcase-link request-project" href="/${lang}/request-access/?next=${encodeURIComponent(`/${lang}/projects/${project.id}/`)}">${requestsCopy[lang].link}</a>` : ''}</div>` : href ? `<a class="showcase-link" href="${href}"${detailAttribute}>${escapeHtml(presentation.link_label || c.open)} <span aria-hidden="true">→</span></a>` : ''}
       </div>
     </div>
   </article>`;
 }
 
-async function educationTimeline(db, lang, publicView = false) {
+async function educationTimeline(db, lang, publicView = false, access = {}) {
   const c = copy[lang];
   const schools = await educations(db);
   const details = await educationEntries(db);
@@ -301,7 +315,7 @@ async function educationTimeline(db, lang, publicView = false) {
     const date = item.translations[lang]?.date || item.translations.zh?.date || '';
     const projectList = (content?.projects || []).map(project => {
       const linked = published.get(project.project_id);
-      return projectShowcase(linked?.education_keys.includes(item.key) ? linked : null, media, { date, source: `education-${item.key}` }, lang, project, publicView);
+      return projectShowcase(linked?.education_keys.includes(item.key) ? linked : null, media, { date, source: `education-${item.key}` }, lang, project, publicView, access);
     }).join('');
     const facts = fields ? `<p class="education-facts"><span>${c.degreeLabel}${escapeHtml(fields.degree)}</span><span>${c.studyModeLabel}${escapeHtml(fields.study_mode)}</span><span>${c.majorLabel}${externalLink(educationSources[item.key]?.program, fields.major, 'education-source')}</span></p>` : '';
     return `<article id="school-${url(item.key)}" class="work-timeline-item"><div class="work-timeline-card"><div class="work-heading"><h2>${externalLink(educationSources[item.key]?.url, educationName(item, lang), 'education-source')}</h2><span class="work-date">${escapeHtml(date)}</span></div>${facts}</div>${projectList ? `<section class="work-showcases" aria-label="${c.relatedProjects}">${projectList}</section>` : ''}</article>`;
@@ -339,11 +353,25 @@ async function requestLimited(db, request, email) {
   }
   return false;
 }
-async function requestsPage(db, lang, token, password = '') {
+async function requestsPage(db, lang, token, password = '', issued = null) {
   const a = requestsCopy[lang], c = copy[lang];
+  const v = accessCopy[lang];
   const rows = await db.prepare('SELECT * FROM access_requests ORDER BY CASE status WHEN \'pending\' THEN 0 ELSE 1 END, created_at DESC LIMIT 100').all();
-  const notice = password ? `<div class="notice" role="status"><strong>${c.auth.initialPassword}</strong><p><code>${escapeHtml(password)}</code></p><p>${c.auth.copyNow}</p></div>` : '';
-  const list = rows.results.map(item => `<div class="admin-item"><div><strong>${escapeHtml(item.email)}</strong> <span class="tag">${a[item.status]}</span><p>${escapeHtml(item.reason)}</p><p class="muted">${a.when}: ${escapeHtml(new Date(item.created_at * 1000).toLocaleString(lang))} · ${a.source}: <a href="${url(safeNext(item.target_path, lang))}">${escapeHtml(item.target_path)}</a></p></div>${item.status === 'pending' ? `<div class="actions">${adminForm(`/${lang}/admin/requests/${item.id}/approve/`, token, a.approve)}${adminForm(`/${lang}/admin/requests/${item.id}/dismiss/`, token, a.dismiss, 'secondary')}</div>` : ''}</div>`).join('');
+  const requested = (await db.prepare('SELECT rp.request_id, p.* FROM access_request_projects rp JOIN projects p ON p.id = rp.project_id').all()).results.map(row => ({ ...projectFromRow(row), request_id: row.request_id }));
+  const grants = (await db.prepare('SELECT * FROM project_view_grants').all()).results;
+  const notice = issued ? `<div class="notice" role="status"><strong>${escapeHtml(issued.email)}</strong>${password ? `<p>${c.auth.initialPassword}</p><p><code>${escapeHtml(password)}</code></p>` : `<p>${v.existing}</p>`}<p>${escapeHtml(issued.projects.map(item => titleOf(item, lang)).join(' · '))}</p><p>${v.expires}: ${escapeHtml(new Date(issued.expires * 1000).toLocaleString(lang))}</p><p>${v.instruction}</p><a href="/${lang}/login/">${c.auth.title}</a></div>` : '';
+  const list = rows.results.map(item => {
+    const choices = requested.filter(project => project.request_id === item.id);
+    const fields = choices.filter(project => project.status === 'published' && requestableProject(project)).map(project => `<label class="project-choice"><input type="checkbox" name="project_id" value="${url(project.id)}" checked>${escapeHtml(titleOf(project, lang))}</label>`).join('');
+    const approvals = choices.map(project => {
+      const grant = grants.find(grant => grant.request_id === item.id && grant.project_id === project.id);
+      if (!grant) return '';
+      const active = !grant.revoked_at && grant.expires_at > Math.floor(Date.now() / 1000);
+      return `<li>${escapeHtml(titleOf(project, lang))} · ${grant.revoked_at ? v.revoked : active ? v.active : v.expired} · ${v.expires}: ${escapeHtml(new Date(grant.expires_at * 1000).toLocaleString(lang))}${active ? `<form method="post" action="/${lang}/admin/requests/${item.id}/revoke/">${hiddenCsrf(token)}<input type="hidden" name="project_id" value="${url(project.id)}"><button class="secondary">${v.revoke}</button></form>` : ''}</li>`;
+    }).join('');
+    const approve = `<form method="post" action="/${lang}/admin/requests/${item.id}/approve/">${hiddenCsrf(token)}<input type="hidden" name="selection" value="1">${fields ? `<fieldset><legend>${v.projects}</legend>${fields}</fieldset>` : ''}<label>${v.days}<input type="number" name="days" min="1" max="30" value="7" required></label><button>${v.approve}</button></form>`;
+    return `<div class="admin-item"><div><strong>${escapeHtml(item.email)}</strong> <span class="tag">${a[item.status]}</span><p>${escapeHtml(item.reason)}</p><p class="muted">${a.when}: ${escapeHtml(new Date(item.created_at * 1000).toLocaleString(lang))} · ${a.source}: <a href="${url(safeNext(item.target_path, lang))}">${escapeHtml(item.target_path)}</a></p>${approvals ? `<ul>${approvals}</ul>` : ''}</div>${item.status === 'pending' ? `<div class="actions">${approve}${adminForm(`/${lang}/admin/requests/${item.id}/dismiss/`, token, a.dismiss, 'secondary')}</div>` : ''}</div>`;
+  }).join('');
   return page(lang, a.adminTitle, `<h1>${a.adminTitle}</h1>${notice}<div class="panel">${list || `<p class="muted">${a.empty}</p>`}</div>`, true, `/${lang}/admin/requests/`, token);
 }
 async function accountsPage(db, lang, token, issuedPassword = '') {
@@ -355,6 +383,13 @@ async function accountsPage(db, lang, token, issuedPassword = '') {
 }
 async function handlePost(env, lang, path, form, token) {
   const c = copy[lang], base = `/${lang}/admin/`;
+  const revoke = path.match(new RegExp(`^/${lang}/admin/requests/(${ID})/revoke/$`));
+  if (revoke) {
+    const projectId = form.get('project_id');
+    if (!isUuid(projectId)) return message(lang, c.invalid);
+    await env.DB.prepare('UPDATE project_view_grants SET revoked_at = ? WHERE account_id = (SELECT account_id FROM project_view_grants WHERE request_id = ? AND project_id = ?) AND project_id = ? AND revoked_at IS NULL').bind(Math.floor(Date.now() / 1000), revoke[1], projectId, projectId).run();
+    return redirect(`${base}requests/`);
+  }
   const requestAction = path.match(new RegExp(`^/${lang}/admin/requests/(${ID})/(approve|dismiss)/$`));
   if (requestAction) {
     const item = await env.DB.prepare("SELECT * FROM access_requests WHERE id = ? AND status = 'pending'").bind(requestAction[1]).first();
@@ -364,18 +399,26 @@ async function handlePost(env, lang, path, form, token) {
       await env.DB.prepare("UPDATE access_requests SET status = 'dismissed', handled_at = ? WHERE id = ? AND status = 'pending'").bind(now, item.id).run();
       return redirect(`${base}requests/`);
     }
-    const password = newPassword(), { salt, hash } = await hashPassword(password);
+    const requested = (await env.DB.prepare('SELECT p.* FROM access_request_projects rp JOIN projects p ON p.id = rp.project_id WHERE rp.request_id = ?').bind(item.id).all()).results.map(projectFromRow);
+    const selectedIds = [...new Set(form.getAll('project_id'))];
+    if (!form.has('selection') && !selectedIds.length) selectedIds.push(...requested.map(project => project.id));
+    const selected = selectedIds.map(id => requested.find(project => project.id === id));
+    const days = Number(form.get('days') ?? 7);
+    if ((requested.length && !selected.length) || selected.some(project => !project || project.status !== 'published' || !requestableProject(project)) || !Number.isInteger(days) || days < 1 || days > 30) return message(lang, c.invalid);
     const existing = await env.DB.prepare('SELECT id, role FROM accounts WHERE email = ?').bind(item.email).first();
     if (existing?.role === 'admin') return message(lang, c.invalid, 409);
-    const statements = existing ? [
-      env.DB.prepare('UPDATE accounts SET password_salt = ?, password_hash = ?, enabled = 1 WHERE id = ?').bind(salt, hash, existing.id),
-      env.DB.prepare('DELETE FROM sessions WHERE account_id = ?').bind(existing.id),
-    ] : [
-      env.DB.prepare('INSERT INTO accounts (id, email, role, password_salt, password_hash, enabled, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)').bind(crypto.randomUUID(), item.email, 'viewer', salt, hash, now),
-    ];
+    const accountId = existing?.id || crypto.randomUUID(), password = existing ? '' : newPassword();
+    const statements = [];
+    if (existing) statements.push(env.DB.prepare('UPDATE accounts SET enabled = 1 WHERE id = ?').bind(accountId));
+    else {
+      const { salt, hash } = await hashPassword(password);
+      statements.push(env.DB.prepare('INSERT INTO accounts (id, email, role, password_salt, password_hash, enabled, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)').bind(accountId, item.email, 'viewer', salt, hash, now));
+    }
     statements.push(env.DB.prepare("UPDATE access_requests SET status = 'approved', handled_at = ? WHERE id = ? AND status = 'pending'").bind(now, item.id));
+    const expires = now + days * 86400;
+    for (const project of selected) statements.push(env.DB.prepare('INSERT INTO project_view_grants (request_id, project_id, account_id, approved_at, expires_at) VALUES (?, ?, ?, ?, ?)').bind(item.id, project.id, accountId, now, expires));
     await env.DB.batch(statements);
-    return response(await requestsPage(env.DB, lang, token, password));
+    return response(await requestsPage(env.DB, lang, token, password, { email: item.email, projects: selected, expires }));
   }
   if (path === `${base}accounts/`) {
     const email = normalizeEmail(form.get('email'));
@@ -412,20 +455,22 @@ async function handleGet(env, lang, path, admin, token, source, session) {
   const expMatch = path.match(new RegExp(`^/${lang}/experiences/([a-z0-9_]+)/$`));
   const workKey = workFocus?.[1] || expMatch?.[1];
   if (workKey) return experience(workKey) ? redirect(`/${lang}/experiences/#work-${workKey}`) : message(lang, c.notFound, 404);
-  if (path === `/${lang}/experiences/`) return response(page(lang, c.experiences, await workTimeline(env.DB, lang, !session), admin, path, token));
+  const access = { admin, granted: await grantedProjectIds(env.DB, session) };
+  if (path === `/${lang}/experiences/`) return response(page(lang, c.experiences, await workTimeline(env.DB, lang, !session, access), admin, path, token));
   if (schoolFocus) {
     const school = await env.DB.prepare('SELECT key FROM educations WHERE key = ?').bind(schoolFocus[1]).first();
     return school ? redirect(`/${lang}/projects/education/#school-${schoolFocus[1]}`) : message(lang, c.notFound, 404);
   }
-  if (path === `/${lang}/projects/education/`) return response(page(lang, c.education, await educationTimeline(env.DB, lang, !session), admin, path, token));
+  if (path === `/${lang}/projects/education/`) return response(page(lang, c.education, await educationTimeline(env.DB, lang, !session, access), admin, path, token));
   if (path === `/${lang}/projects/`) {
-    return response(page(lang, c.otherProjects, await otherProjectsPage(env.DB, lang, !session), admin, path, token));
+    return response(page(lang, c.otherProjects, await otherProjectsPage(env.DB, lang, !session, access), admin, path, token));
   }
   const detail = path.match(new RegExp(`^/${lang}/projects/(${ID})/$`));
   if (detail) {
     const item = await project(env.DB, detail[1]);
     if (!item || (item.status !== 'published' && !admin)) return message(lang, c.notFound, 404);
-    if (!session && (confidentialProjectIds.has(item.id) || !tr(item, lang).detail)) return message(lang, c.notFound, 404);
+    if (!await canViewProject(env.DB, item, session)) return requestableProject(item) ? accessRequired(lang, path, admin, token) : message(lang, c.notFound, 404);
+    if (!session && !tr(item, lang).detail) return message(lang, c.notFound, 404);
     const photos = await images(env.DB, item.id), files = await projectFiles(env.DB, item.id), t = tr(item, lang);
     const schools = await educations(env.DB);
     const workLinks = item.experience_keys.map(key => experience(key)).filter(Boolean).map(exp => ({ key: exp.key, href: `/${lang}/projects/work/${url(exp.key)}/`, label: experienceName(exp, lang) }));
@@ -495,6 +540,8 @@ export default {
         return response('Not found', 404, 'text/plain; charset=utf-8');
       }
       const session = await sessionFromRequest(request, env.DB);
+      const runtimeProject = path.match(new RegExp(`^/api/projects/(${ID})/(runtime|launch)$`));
+      if (session && runtimeProject && !await canViewProject(env.DB, await project(env.DB, runtimeProject[1]), session)) return response('{"error":"forbidden"}', 403, 'application/json; charset=utf-8');
       const localResult = await handleLocalLaunch(request, env, session, { page, response, anonymousForm });
       if (localResult) return localResult;
       const launchResult = await handleLaunch(request, env, session, { page, response, redirect, message, anonymousForm });
@@ -531,25 +578,32 @@ export default {
       if (path === `/${lang}/request-access/`) {
         const next = safeNext(request.method === 'GET' ? requestUrl.searchParams.get('next') : null, lang);
         const csrf = formToken(request);
-        if (request.method === 'GET') return response(requestPage(lang, next, csrf.token), 200, 'text/html; charset=utf-8', csrf.cookie);
+        const choices = (await projects(env.DB)).filter(requestableProject);
+        const render = (target, error = '', done = false) => requestPage(lang, target, csrf.token, error, done, choices);
+        if (request.method === 'GET') return response(render(next), 200, 'text/html; charset=utf-8', csrf.cookie);
         if (request.method !== 'POST') return response('Method not allowed', 405, 'text/plain; charset=utf-8');
         let form;
         try { form = await anonymousForm(request); } catch (error) {
           console.warn('access request form rejected:', error.message);
-          return response(requestPage(lang, next, csrf.token, copy[lang].csrf), 400, 'text/html; charset=utf-8', csrf.cookie);
+          return response(render(next, copy[lang].csrf), 400, 'text/html; charset=utf-8', csrf.cookie);
         }
         const target = safeNext(form.get('next'), lang);
         if (!validFormToken(request, form.get('csrf'))) {
           console.warn('access request form rejected: csrf');
-          return response(requestPage(lang, target, csrf.token, copy[lang].csrf), 403, 'text/html; charset=utf-8', csrf.cookie);
+          return response(render(target, copy[lang].csrf), 403, 'text/html; charset=utf-8', csrf.cookie);
         }
         const email = normalizeEmail(form.get('email'));
         const reason = String(form.get('reason') || '').trim();
-        if (!email || !reason || [...reason].length > 1000) return response(requestPage(lang, target, csrf.token, requestsCopy[lang].invalid), 400);
+        if (!email || !reason || [...reason].length > 1000) return response(render(target, requestsCopy[lang].invalid), 400);
+        const selected = [...new Set(form.getAll('project_id'))];
+        if (!selected.length) selected.push(...choices.filter(item => target.includes(item.id) || item.experience_keys.some(key => target.includes(`/work/${key}/`) || target.includes(`/experiences/${key}/`))).map(item => item.id));
+        if ((choices.length && !selected.length) || selected.some(id => !choices.some(item => item.id === id))) return response(render(target, accessCopy[lang].choose), 400);
         if (!await requestLimited(env.DB, request, email)) {
-          await env.DB.prepare("INSERT OR IGNORE INTO access_requests (id, email, reason, target_path, status, created_at) VALUES (?, ?, ?, ?, 'pending', ?)").bind(crypto.randomUUID(), email, reason, target, Math.floor(Date.now() / 1000)).run();
+          const statements = [env.DB.prepare("INSERT OR IGNORE INTO access_requests (id, email, reason, target_path, status, created_at) VALUES (?, ?, ?, ?, 'pending', ?)").bind(crypto.randomUUID(), email, reason, target, Math.floor(Date.now() / 1000))];
+          for (const id of selected) statements.push(env.DB.prepare("INSERT OR IGNORE INTO access_request_projects (request_id, project_id) SELECT id, ? FROM access_requests WHERE email = ? AND status = 'pending'").bind(id, email));
+          await env.DB.batch(statements);
         }
-        return response(requestPage(lang, target, csrf.token, '', true), 200, 'text/html; charset=utf-8', csrf.cookie);
+        return response(render(target, '', true), 200, 'text/html; charset=utf-8', csrf.cookie);
       }
       if (path === `/${lang}/logout/` && request.method === 'POST') {
         if (!session) return redirect(`${publicOrigin}/${lang}/about/`, expiredCookie(request));
@@ -571,6 +625,9 @@ export default {
       }
       const admin = isAdmin(session);
       if (request.method === 'GET' && glossaryMatch) {
+        const item = await project(env.DB, glossaryMatch[1]);
+        if (!item || (item.status !== 'published' && !admin)) return response('{"error":"not_found"}', 404, 'application/json; charset=utf-8');
+        if (!await canViewProject(env.DB, item, session)) return response('{"error":"forbidden"}', 403, 'application/json; charset=utf-8');
         const rows = await env.DB.prepare('SELECT p.status, g.key, g.translations FROM projects p LEFT JOIN project_glossary_terms pg ON pg.project_id = p.id LEFT JOIN glossary_terms g ON g.key = pg.term_key WHERE p.id = ? ORDER BY g.key').bind(glossaryMatch[1]).all();
         if (!rows.results.length || (rows.results[0].status !== 'published' && !admin)) return response('{"error":"not_found"}', 404, 'application/json; charset=utf-8');
         const terms = rows.results.filter(row => row.key).map(row => {
@@ -584,7 +641,8 @@ export default {
         if (!isUuid(id)) return response('Not found', 404, 'text/plain; charset=utf-8');
         const image = await env.DB.prepare('SELECT m.*, p.status FROM media m JOIN projects p ON p.id = m.project_id WHERE m.id = ?').bind(id).first();
         if (!image || (image.status !== 'published' && !admin)) return response('Not found', 404, 'text/plain; charset=utf-8');
-        if (!session && !publicImage(await project(env.DB, image.project_id), image)) return response('Not found', 404, 'text/plain; charset=utf-8');
+        const item = await project(env.DB, image.project_id);
+        if (!publicImage(item, image) && (!session || !await canViewProject(env.DB, item, session))) return response('Not found', 404, 'text/plain; charset=utf-8');
         const object = await env.MEDIA.get(image.object_key);
         return object ? response(object.body, 200, image.content_type) : response('Not found', 404, 'text/plain; charset=utf-8');
       }
@@ -593,6 +651,7 @@ export default {
         if (!isUuid(id)) return response('Not found', 404, 'text/plain; charset=utf-8');
         const file = await env.DB.prepare('SELECT f.*, p.status FROM project_files f JOIN projects p ON p.id = f.project_id WHERE f.id = ?').bind(id).first();
         if (!file || (file.status !== 'published' && !admin)) return response('Not found', 404, 'text/plain; charset=utf-8');
+        if (!await canViewProject(env.DB, await project(env.DB, file.project_id), session)) return response('Not found', 404, 'text/plain; charset=utf-8');
         const object = await env.MEDIA.get(file.object_key);
         if (!object) return response('Not found', 404, 'text/plain; charset=utf-8');
         const name = file.download_name.replace(/[^A-Za-z0-9._-]/g, '_');
@@ -602,7 +661,7 @@ export default {
       if (request.method === 'GET') return await handleGet(env, lang, path, admin, session?.csrf_token, requestUrl.searchParams.get('from'), session);
       if (request.method === 'POST') {
         const accountAction = new RegExp(`^/${lang}/admin/accounts/${ID}/(reset|disable|enable)/$`);
-        const requestAction = new RegExp(`^/${lang}/admin/requests/${ID}/(approve|dismiss)/$`);
+        const requestAction = new RegExp(`^/${lang}/admin/requests/${ID}/(approve|dismiss|revoke)/$`);
         if (path !== `/${lang}/admin/accounts/` && !accountAction.test(path) && !requestAction.test(path)) return message(lang, copy[lang].notFound, 404);
         if (!admin) return message(lang, copy[lang].adminOnly, 403);
         let form;

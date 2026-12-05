@@ -47,10 +47,11 @@ test('anonymous media is limited to selected, project-owned published images; co
   set(confidentialId, { cover_media_id: foreign }, { intro: 'Hidden confidential detail', media_ids: [secret] });
   let reads = 0;
   f.env.MEDIA = { async get() { reads++; return { body: 'image' }; } };
-  for (const id of [cover, screen, foreign]) assert.equal((await f.call(`/media/${id}`, {}, null)).status, 200);
+  for (const id of [cover, screen]) assert.equal((await f.call(`/media/${id}`, {}, null)).status, 200);
+  assert.equal((await f.call(`/media/${foreign}`, {}, null)).status, 200, 'Confidential list covers remain public');
   for (const id of [retired, gif, secret, crypto.randomUUID()]) assert.equal((await f.call(`/media/${id}`, {}, null)).status, 404);
   assert.equal(reads, 3, 'Rejected images never reach object storage');
-  assert.equal((await f.call(`/zh/projects/${confidentialId}/`, {}, null)).status, 404);
+  assert.equal((await f.call(`/zh/projects/${confidentialId}/`, {}, null)).status, 403);
   assert.equal((await f.call(`/zh/projects/${confidentialId}/`, {}, 'owner')).status, 200);
   const html = await (await f.call(`/zh/projects/${projectId}/`, {}, null)).text();
   assert.ok(!html.includes(`/media/${foreign}`), 'Cross-project image is not rendered');

@@ -1,3 +1,5 @@
+import { canViewProject } from './project-access.js';
+
 export const now = () => Math.floor(Date.now() / 1000);
 export const randomToken = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 export const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
@@ -32,7 +34,7 @@ export async function boundedBody(request, limit = 16384) {
 }
 // This query is shared by the portal and isolated gateway. A login alone is not a grant.
 export async function allowedRun(db, id) {
-  return db.prepare(`SELECT r.*, p.gateway_origin, p.runtime_key FROM runtime_runs r
+  const row = await db.prepare(`SELECT r.*, p.gateway_origin, p.runtime_key, j.experience_keys, u.role AS account_role FROM runtime_runs r
     JOIN project_runtimes p ON p.project_id = r.project_id AND p.enabled = 1
     JOIN projects j ON j.id = r.project_id AND j.status = 'published'
     JOIN runtime_agents a ON a.id = r.agent_id AND a.enabled = 1
@@ -40,6 +42,8 @@ export async function allowedRun(db, id) {
     JOIN sessions s ON s.token_hash = r.session_hash AND s.account_id = r.account_id
     JOIN project_runtime_grants g ON g.account_id = r.account_id AND g.project_id = r.project_id
     WHERE r.id = ? AND r.expires_at > ? AND s.expires_at > ? AND g.expires_at > ?`).bind(id, now(), now(), now()).first();
+  if (!row || !await canViewProject(db, { id: row.project_id, status: 'published', experience_keys: JSON.parse(row.experience_keys) }, { id: row.account_id, role: row.account_role })) return null;
+  return row;
 }
 export async function readyRun(db, id) {
   const row = await allowedRun(db, id);

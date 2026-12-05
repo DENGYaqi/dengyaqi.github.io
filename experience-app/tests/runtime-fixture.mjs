@@ -20,6 +20,15 @@ export async function runtimeFixture() {
         async run() { return { meta: { changes: statement.run(...args).changes } }; },
       };
     },
+    async batch(statements) {
+      sqlite.exec('BEGIN');
+      try {
+        const results = [];
+        for (const statement of statements) results.push(await statement.run());
+        sqlite.exec('COMMIT');
+        return results;
+      } catch (error) { sqlite.exec('ROLLBACK'); throw error; }
+    },
   };
   for (const [id, role] of [['owner', 'admin'], ['guest', 'viewer'], ['other', 'viewer']]) sqlite.prepare('INSERT INTO accounts (id,email,role,password_salt,password_hash,enabled,created_at) VALUES (?,?,?,?,?,1,0)').run(id, `${id}@example.com`, role, 'unused', 'unused');
   const sessions = {};

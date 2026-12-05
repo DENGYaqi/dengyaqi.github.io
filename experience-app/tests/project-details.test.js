@@ -50,17 +50,23 @@ test('public case studies preserve administrator launch controls, escape text an
 });
 
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-test('all five confidential cards have disabled translated buttons and no detail or notice links',async()=>{
+test('all confidential cards keep original covers and descriptions with disabled details and no status notes',async()=>{
   const f=await runtimeFixture();
-  const ids=['996a48dd-8852-4f7c-bd5b-0e36b8d9ac39','295ed9f8-e686-470a-a8f8-b74762f079ce','d2755fa2-c2e9-4436-af47-460f29b575d8','72bd06d1-33dc-42c4-a6dc-f2befb8bc4cd','de6f9d07-4e77-4954-b941-e5ff6de00141'];
-  const translations=note=>JSON.stringify(Object.fromEntries(['zh','en','ja','fr'].map(lang=>[lang,{title:`Project ${lang}`,summary:'Summary',body:'Description',showcase:{note}}])));
+  const ids=['2bb8a5ae-b497-4c45-a279-50ee19109b70','2b8eb971-4a53-42c9-ab14-7c8cc464add3','43a4da5e-4e57-40e8-be84-4ce80ce29dd3','62e6cdbd-6489-4f96-aa81-9206a8fee920','996a48dd-8852-4f7c-bd5b-0e36b8d9ac39','1e6295f5-9be4-4a46-9a39-750ab34f74b0','2e620cce-393f-4d4f-bd53-927a56985c98','295ed9f8-e686-470a-a8f8-b74762f079ce','d2755fa2-c2e9-4436-af47-460f29b575d8','72bd06d1-33dc-42c4-a6dc-f2befb8bc4cd','de6f9d07-4e77-4954-b941-e5ff6de00141'];
+  const translations=(note,cover)=>JSON.stringify(Object.fromEntries(['zh','en','ja','fr'].map(lang=>[lang,{title:`Project ${lang}`,summary:'Summary',body:'Description',showcase:{note,cover_media_id:cover,description:cover?'Original public introduction':''}}])));
   f.sqlite.prepare('UPDATE projects SET translations=? WHERE id=?').run(translations('Remove status note'),projectId);
-  for(const id of ids)f.sqlite.prepare("INSERT INTO projects (id,status,sort_order,translations,experience_keys,education_keys,created_at,updated_at) VALUES (?,'published',0,?,'[]','[]','','')").run(id,translations('保密项目，不提供启动'));
+  const covers=ids.map(()=>crypto.randomUUID());
+  for(const [index,id] of ids.entries()){
+    f.sqlite.prepare("INSERT INTO projects (id,status,sort_order,translations,experience_keys,education_keys,created_at,updated_at) VALUES (?,'published',0,?,'[]','[]','','')").run(id,translations('保密项目，不提供启动',covers[index]));
+    f.sqlite.prepare('INSERT INTO media VALUES(?,?,?,?,0,?)').run(covers[index],id,`${covers[index]}.webp`,'image/webp','');
+  }
   for(const lang of ['zh','en','ja','fr']){
     const html=await(await f.call(`/${lang}/projects/`)).text();
     assert.doesNotMatch(html,/showcase-note|Remove status note|保密项目，不提供启动/);
     const label={zh:'保密项目',en:'Confidential project',ja:'機密プロジェクト',fr:'Projet confidentiel'}[lang];
-    assert.equal((html.match(new RegExp(`<button class="showcase-link" type="button" disabled>${label}</button>`,'g'))||[]).length,5);
+    assert.equal((html.match(new RegExp(`<button class="showcase-link" type="button" disabled>${label}</button>`,'g'))||[]).length,ids.length);
+    assert.equal((html.match(/Original public introduction/g)||[]).length,ids.length);
+    for(const cover of covers)assert.ok(html.includes(`src="/media/${cover}"`));
     for(const id of ids)assert.ok(!html.includes(`/${lang}/projects/${id}/`));
     assert.ok(html.includes(`/${lang}/projects/${projectId}/`));
   }

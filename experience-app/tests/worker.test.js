@@ -20,7 +20,7 @@ const storedPassword = await hashPassword('correct horse battery staple', 'AAAAA
 
 function fixture() {
   const sqlite = new DatabaseSync(':memory:');
-  for (const name of ['0001_initial.sql', '0002_education.sql', '0003_accounts.sql', '0004_access_requests.sql', '0005_project_files.sql', '0006_work_experiences.sql', '0007_education_experiences.sql', '0008_glossary.sql']) sqlite.exec(readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8'));
+  for (const name of ['0001_initial.sql', '0002_education.sql', '0003_accounts.sql', '0004_access_requests.sql', '0005_project_files.sql', '0006_work_experiences.sql', '0007_education_experiences.sql', '0008_glossary.sql', '0010_project_view_grants.sql']) sqlite.exec(readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8'));
   sqlite.prepare('INSERT INTO projects (id, status, sort_order, translations, experience_keys, education_keys, created_at, updated_at) VALUES (?, ?, 0, ?, ?, ?, ?, ?)').run(id, 'draft', JSON.stringify(translations), '["ai_rd_lead"]', '[]', '', '');
   sqlite.prepare('INSERT INTO educations (key, sort_order, translations) VALUES (?, 0, ?)').run('sample_school', JSON.stringify(Object.fromEntries(['zh', 'en', 'ja', 'fr'].map(lang => [lang, { school: `Example school ${lang}`, degree: `Degree ${lang}`, date: '2017–2019', summary: `Summary ${lang}` }]))));
   const educationDetails = Object.fromEntries(['zh', 'en', 'ja', 'fr'].map(lang => [lang, { degree: `Private degree ${lang}`, study_mode: `Full-time ${lang}`, major: `Major ${lang}` }]));
@@ -34,6 +34,11 @@ function fixture() {
   for (const [accountId, email, role] of [['owner', 'owner@example.test', 'admin'], ['guest', 'guest@example.test', 'viewer']]) {
     sqlite.prepare('INSERT INTO accounts (id, email, role, password_salt, password_hash, enabled, created_at) VALUES (?, ?, ?, ?, ?, 1, 0)').run(accountId, email, role, storedPassword.salt, storedPassword.hash);
   }
+  // Rendering checks use an approved viewer; unapproved accounts are covered by project-access.test.js.
+  const approvedRequest = crypto.randomUUID();
+  sqlite.prepare("INSERT INTO access_requests (id,email,reason,target_path,status,created_at) VALUES (?,'guest@example.test','Approved review','/zh/projects/','approved',0)").run(approvedRequest);
+  sqlite.prepare('INSERT INTO access_request_projects VALUES (?,?)').run(approvedRequest, id);
+  sqlite.prepare('INSERT INTO project_view_grants (request_id,project_id,account_id,approved_at,expires_at) VALUES (?,?,\'guest\',0,?)').run(approvedRequest, id, Math.floor(Date.now()/1000) + 86400);
   const DB = {
     prepare(sql) {
       const stmt = sqlite.prepare(sql);
@@ -154,6 +159,7 @@ test('DAnIEL shows sourced academic details in four languages without a download
   try {
     const academicId = 'e43d72d5-dd2c-4f3e-9381-d5036c7057c0';
     sqlite.prepare("INSERT INTO projects (id,status,sort_order,translations,experience_keys,education_keys,created_at,updated_at) SELECT ?,status,sort_order,translations,experience_keys,education_keys,created_at,updated_at FROM projects WHERE id=?").run(academicId, id);
+    sqlite.prepare("UPDATE projects SET experience_keys='[]' WHERE id=?").run(academicId);
     sqlite.prepare('INSERT INTO project_files (id,project_id,object_key,download_name,byte_size,created_at) VALUES (?,?,?,?,5,?)').run(crypto.randomUUID(), academicId, 'test/academic.pdf', 'academic.pdf', '');
     const cookie = await loginCookie(DB, 'guest');
     assert.equal((await worker.fetch(request(`/zh/projects/${academicId}/`), env, {})).status, 404);
@@ -393,7 +399,7 @@ test('visitor can request access and admin can approve or dismiss without exposi
   assert.equal((await worker.fetch(request('/zh/admin/requests/', await loginCookie(DB, 'guest')), env, {})).status, 403);
 });
 
-test('approving an existing visitor request revokes old sessions', async () => {
+test('approving an existing visitor request preserves its password and old sessions', async () => {
   const { env, DB, sqlite } = fixture();
   const oldCookie = await loginCookie(DB, 'guest');
   const { cookie, csrf } = await anonymousFormState(env, '/zh/request-access/');
@@ -401,16 +407,16 @@ test('approving an existing visitor request revokes old sessions', async () => {
   assert.equal(submitted.status, 200);
   const adminCookie = await loginCookie(DB, 'owner');
   const adminSession = await sessionFromRequest(request('/zh/admin/requests/', adminCookie), DB);
-  const item = sqlite.prepare('SELECT id FROM access_requests WHERE email = ?').get('guest@example.test');
+  const item = sqlite.prepare("SELECT id FROM access_requests WHERE email = ? AND status='pending'").get('guest@example.test');
   const approved = await worker.fetch(request(`/zh/admin/requests/${item.id}/approve/`, adminCookie, { method: 'POST', body: new URLSearchParams({ csrf: adminSession.csrf_token }) }), env, {});
   assert.equal(approved.status, 200);
-  assert.equal(await sessionFromRequest(request('/zh/projects/', oldCookie), DB), null);
+  assert.ok(await sessionFromRequest(request('/zh/projects/', oldCookie), DB));
+  assert.equal(await verifyPassword('correct horse battery staple', sqlite.prepare("SELECT * FROM accounts WHERE id='guest'").get()), true);
   assert.equal(sqlite.prepare('SELECT count(*) AS n FROM accounts WHERE email = ?').get('guest@example.test').n, 1);
 });
 
 for (const [action, failure, existing] of [
   ['reset', 'sessions', true],
-  ['approve', 'sessions', true],
   ['approve', 'access_requests', true],
   ['approve', 'access_requests', false],
 ]) {
@@ -453,12 +459,17 @@ for (const [action, failure, existing] of [
       sqlite.exec('DROP TRIGGER fail_write');
       const result = await submit();
       assert.equal(result.status, 200);
-      const password = (await result.text()).match(/<code>([^<]+)<\/code>/)?.[1];
-      assert.ok(password, 'successful retry must return the new password');
       const account = sqlite.prepare('SELECT * FROM accounts WHERE email = ?').get(email);
-      assert.equal(await verifyPassword(password, account), true);
-      assert.equal(await verifyPassword('correct horse battery staple', account), false);
-      assert.equal(sqlite.prepare('SELECT count(*) AS n FROM sessions WHERE account_id = ?').get(account.id).n, 0);
+      const html = await result.text();
+      const preserved = action === 'approve' && existing;
+      if (preserved) assert.match(html, /已有账号密码保持不变/);
+      else {
+        const password = html.match(/<code>([^<]+)<\/code>/)?.[1];
+        assert.ok(password, 'successful retry must return the new password');
+        assert.equal(await verifyPassword(password, account), true);
+      }
+      assert.equal(await verifyPassword('correct horse battery staple', account), preserved);
+      assert.equal(sqlite.prepare('SELECT count(*) AS n FROM sessions WHERE account_id = ?').get(account.id).n, preserved ? 2 : 0);
       assert.ok(await sessionFromRequest(request('/zh/admin/accounts/', adminCookie), DB), 'administrator session must remain valid');
       if (action === 'approve') assert.equal(sqlite.prepare('SELECT status FROM access_requests WHERE id = ?').get(requestId).status, 'approved');
     } finally {
@@ -674,7 +685,7 @@ test('all work groups preserve card order and scope with one static media query'
       previous = position;
     }
     assert.ok(!html.includes(`Confidential ${lang}`));
-    assert.equal((html.match(/<button class="showcase-link" type="button" disabled>/g) || []).length, 3);
+    assert.equal((html.match(/<button class="showcase-link" type="button" disabled>/g) || []).length, 11);
     assert.ok(!html.includes(`/media/${imageId}`));
     assert.ok(!html.includes(`Summary ${lang}`));
     assert.ok(!html.includes('projects/undefined'));
@@ -714,7 +725,7 @@ test('showcase slides preserve order and filter foreign, missing and animated me
     if (path.includes('experiences')) assert.ok(!html.includes(`/media/${gif}`));
   }
   assert.equal((await worker.fetch(request('/showcase.js'), env, {})).status, 200);
-  assert.equal((await worker.fetch(request(`/media/${imageId}`), env, {})).status, 404);
+  assert.equal((await worker.fetch(request(`/media/${imageId}`), env, {})).status, 200, 'A selected list slide remains public even when project details are confidential');
 });
 
 test('education timeline shows private details and only published linked projects in all languages', async () => {
@@ -762,7 +773,7 @@ test('project detail returns to the timeline it came from', async () => {
     assert.match(direct, new RegExp(`<nav class="detail-back"[^>]*><a href="/${lang}/projects/work/ai_rd_lead/">`));
   }
   const login = await worker.fetch(request(`/zh/projects/${id}/?from=education-sample_school`), env, {});
-  assert.equal(login.status, 404); // Legacy detail text remains private until a case study is prepared.
+  assert.equal(login.status, 403); // Confidential details require an approved application.
 });
 
 test('one launch panel follows all project content with zero, one or multiple GIFs', async () => {
