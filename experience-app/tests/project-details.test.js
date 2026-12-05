@@ -23,6 +23,7 @@ test('public case studies preserve administrator launch controls, escape text an
     assert.equal(result.headers.get('Cache-Control'),'private, no-store');
     assert.match(result.headers.get('Content-Security-Policy'),/frame-ancestors 'none'/);
     assert.match(html,/data-project-article/);assert.match(html,/&lt;script&gt;unsafe&lt;\/script&gt;/);
+    assert.match(html,/<figcaption>/);assert.doesNotMatch(html,/project-report/);
     assert.doesNotMatch(html,/Old summary|Old body|foreign.webp/);
     assert.equal((html.match(new RegExp(`src="/media/${own}"`,'g'))||[]).length,1);
     assert.ok(!html.includes(`/media/${foreign}`));
@@ -55,10 +56,11 @@ test('business opening keeps two paragraphs before each owned image and stays ah
   const ids=Array.from({length:4},()=>crypto.randomUUID()),foreign=crypto.randomUUID(),other=crypto.randomUUID();f.addProject(other,'other');
   for(const id of ids)f.sqlite.prepare('INSERT INTO media VALUES(?,?,?,?,0,?)').run(id,projectId,id,'image/png','');
   f.sqlite.prepare('INSERT INTO media VALUES(?,?,?,?,0,?)').run(foreign,other,foreign,'image/png','');
-  const translations=Object.fromEntries(['zh','en','ja','fr'].map(lang=>[lang,{title:'Business',body:'Legacy',showcase:{stack:['FastAPI']},detail:{intro:'Platform introduction',lead_sections:ids.slice(0,3).map((id,i)=>({title:'Business group '+i,text:'First paragraph '+i+'\n\nSecond paragraph '+i,media_ids:[id,foreign]})),sections:[{title:'Technical implementation',text:'Existing technical copy',media_ids:[ids[3]]}]}}]));
+  const translations=Object.fromEntries(['zh','en','ja','fr'].map(lang=>[lang,{title:'Business',body:'Legacy',showcase:{stack:['FastAPI']},detail:{presentation:'report',intro:'Platform introduction',captions:{[ids[0]]:'Diagram description for accessibility'},lead_sections:ids.slice(0,3).map((id,i)=>({title:'Business group '+i,text:'First paragraph '+i+'\n\nSecond paragraph '+i,media_ids:[id,foreign]})),sections:[{title:'Technical implementation',text:'Existing technical copy',media_ids:[ids[3]]}]}}]));
   f.sqlite.prepare('UPDATE projects SET translations=? WHERE id=?').run(JSON.stringify(translations),projectId);
   for(const lang of ['zh','en','ja','fr']){
     const result=await f.call(`/${lang}/projects/${projectId}/`,{},'owner'),html=await result.text();assert.equal(result.status,200);
+    assert.match(html,/class="project-detail project-report"/);assert.doesNotMatch(html,/<figcaption>/);assert.match(html,/alt="Diagram description for accessibility"/);
     let previous=-1;
     for(const [index,id] of ids.slice(0,3).entries()){
       const title=html.indexOf('<h2>Business group '+index+'</h2>'),text=html.indexOf('<p>First paragraph '+index+'</p><p>Second paragraph '+index+'</p>'),image=html.indexOf('src="/media/'+id+'"');

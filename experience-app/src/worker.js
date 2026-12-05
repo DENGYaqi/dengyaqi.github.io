@@ -189,6 +189,7 @@ function prettyBody(text) {
 
 function caseStudy(item, photos, lang, launch) {
   const t = tr(item, lang), info = t.detail, d = detailCopy[lang], s = t.showcase || {};
+  const report = info.presentation === 'report';
   const byId = new Map(photos.map(photo => [photo.id, photo]));
   const raster = id => ['image/png', 'image/jpeg', 'image/webp'].includes(byId.get(id)?.content_type);
   const hero = raster(s.cover_media_id) ? `<img class="project-hero-image" src="/media/${url(s.cover_media_id)}" alt="">` : '';
@@ -201,7 +202,7 @@ function caseStudy(item, photos, lang, launch) {
     if (!raster(id) || used.has(id) || id === s.cover_media_id || id === s.icon_media_id) return '';
     used.add(id);
     const caption = info.captions?.[id] || (t.modules || []).find(module => module.poster_id === id)?.caption || d.screenshots;
-    return `<figure class="project-screen"><a href="/media/${url(id)}" data-image-group="detail-${url(item.id)}" aria-haspopup="dialog" aria-label="${escapeHtml(caption)} · ${d.image}"><img src="/media/${url(id)}" alt="${escapeHtml(caption)}" loading="lazy" decoding="async"></a><figcaption>${escapeHtml(caption)}</figcaption></figure>`;
+    return `<figure class="project-screen"><a href="/media/${url(id)}" data-image-group="detail-${url(item.id)}" aria-haspopup="dialog" aria-label="${escapeHtml(caption)} · ${d.image}"><img src="/media/${url(id)}" alt="${escapeHtml(caption)}" loading="lazy" decoding="async"></a>${report ? '' : `<figcaption>${escapeHtml(caption)}</figcaption>`}</figure>`;
   };
   const chapter = section => `<section class="project-chapter"><h2>${escapeHtml(section.title)}</h2>${prettyBody(section.text)}${(section.media_ids || []).map(figure).join('')}</section>`;
   const lead = (info.lead_sections || []).map(chapter).join('');
@@ -210,7 +211,7 @@ function caseStudy(item, photos, lang, launch) {
   const remaining = (info.media_ids || []).map(figure).join('');
   const explanation = info.scope ? '<div class="project-launch-note">' + prettyBody(String(info.scope).replace(/^## [^\n]+\n/gm, '')) + '</div>' : '';
   const launchArea = explanation ? launch.replace('</p>', () => '</p>' + explanation) : launch;
-  return `<article class="project-detail" data-project-article data-title="${escapeHtml(t.title)}"><div class="project-hero">${hero}<div class="project-identity">${icon}<h1>${escapeHtml(t.title)}</h1></div></div><div class="project-story"><ul class="project-facts">${facts}</ul>${lead}${s.stack?.length ? `<p class="project-tech">${s.stack.map(escapeHtml).join(' · ')}</p>` : ''}<p class="project-intro">${escapeHtml(info.intro)}</p>${openingScreen}${sections}${remaining ? `<section class="project-chapter"><h2>${d.screenshots}</h2>${remaining}</section>` : ''}${launchArea}</div></article>`;
+  return `<article class="project-detail${report ? ' project-report' : ''}" data-project-article data-title="${escapeHtml(t.title)}"><div class="project-hero">${hero}<div class="project-identity">${icon}<h1>${escapeHtml(t.title)}</h1></div></div><div class="project-story"><ul class="project-facts">${facts}</ul>${lead}${s.stack?.length ? `<p class="project-tech">${s.stack.map(escapeHtml).join(' · ')}</p>` : ''}<p class="project-intro">${escapeHtml(info.intro)}</p>${openingScreen}${sections}${remaining ? `<section class="project-chapter"><h2>${d.screenshots}</h2>${remaining}</section>` : ''}${launchArea}</div></article>`;
 }
 
 function externalLink(href, label, className = '') {
