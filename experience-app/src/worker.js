@@ -180,10 +180,10 @@ function cards(items, media, lang, publicView = false, access = {}) {
 async function showcaseMedia(db, ids) {
   return ids.length ? (await db.prepare(`SELECT id, project_id, content_type FROM media WHERE project_id IN (${ids.map(() => '?').join(',')}) AND content_type IN ('image/png','image/jpeg','image/webp') ORDER BY sort_order, created_at, id`).bind(...ids).all()).results : [];
 }
-function prettyBody(text) {
+function prettyBody(text, headings = true) {
   return String(text || '').split(/\n\s*\n/).filter(Boolean).map(part => {
     const heading = part.match(/^## ([^\n]+)\n/);
-    return `${heading ? `<h2>${escapeHtml(heading[1])}</h2>` : ''}<p>${escapeHtml(heading ? part.slice(heading[0].length) : part)}</p>`;
+    return `${heading && headings ? `<h2>${escapeHtml(heading[1])}</h2>` : ''}<p>${escapeHtml(heading ? part.slice(heading[0].length) : part)}</p>`;
   }).join('');
 }
 
@@ -204,14 +204,14 @@ function caseStudy(item, photos, lang, launch) {
     const caption = info.captions?.[id] || (t.modules || []).find(module => module.poster_id === id)?.caption || d.screenshots;
     return `<figure class="project-screen"><a href="/media/${url(id)}" data-image-group="detail-${url(item.id)}" aria-haspopup="dialog" aria-label="${escapeHtml(caption)} · ${d.image}"><img src="/media/${url(id)}" alt="${escapeHtml(caption)}" loading="lazy" decoding="async"></a>${report ? '' : `<figcaption>${escapeHtml(caption)}</figcaption>`}</figure>`;
   };
-  const chapter = section => `<section class="project-chapter"><h2>${escapeHtml(section.title)}</h2>${prettyBody(section.text)}${(section.media_ids || []).map(figure).join('')}</section>`;
+  const chapter = section => `<section class="project-chapter">${report ? '' : `<h2>${escapeHtml(section.title)}</h2>`}${prettyBody(section.text, !report)}${(section.media_ids || []).map(figure).join('')}</section>`;
   const lead = (info.lead_sections || []).map(chapter).join('');
   const openingScreen = figure((info.sections || []).flatMap(section => section.media_ids || []).find(raster));
   const sections = (info.sections || []).map(chapter).join('');
   const remaining = (info.media_ids || []).map(figure).join('');
   const explanation = info.scope ? '<div class="project-launch-note">' + prettyBody(String(info.scope).replace(/^## [^\n]+\n/gm, '')) + '</div>' : '';
   const launchArea = explanation ? launch.replace('</p>', () => '</p>' + explanation) : launch;
-  return `<article class="project-detail${report ? ' project-report' : ''}" data-project-article data-title="${escapeHtml(t.title)}"><div class="project-hero">${hero}<div class="project-identity">${icon}<h1>${escapeHtml(t.title)}</h1></div></div><div class="project-story"><ul class="project-facts">${facts}</ul>${lead}${s.stack?.length ? `<p class="project-tech">${s.stack.map(escapeHtml).join(' · ')}</p>` : ''}<p class="project-intro">${escapeHtml(info.intro)}</p>${openingScreen}${sections}${remaining ? `<section class="project-chapter"><h2>${d.screenshots}</h2>${remaining}</section>` : ''}${launchArea}</div></article>`;
+  return `<article class="project-detail${report ? ' project-report' : ''}" data-project-article data-title="${escapeHtml(t.title)}"><div class="project-hero">${hero}<div class="project-identity">${icon}<h1>${escapeHtml(t.title)}</h1></div></div><div class="project-story"><ul class="project-facts">${facts}</ul>${lead}${s.stack?.length ? `<p class="project-tech">${s.stack.map(escapeHtml).join(' · ')}</p>` : ''}<p class="project-intro">${escapeHtml(info.intro)}</p>${openingScreen}${sections}${remaining ? `<section class="project-chapter">${report ? '' : `<h2>${d.screenshots}</h2>`}${remaining}</section>` : ''}${launchArea}</div></article>`;
 }
 
 function externalLink(href, label, className = '') {

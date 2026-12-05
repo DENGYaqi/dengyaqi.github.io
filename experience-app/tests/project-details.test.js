@@ -23,7 +23,7 @@ test('public case studies preserve administrator launch controls, escape text an
     assert.equal(result.headers.get('Cache-Control'),'private, no-store');
     assert.match(result.headers.get('Content-Security-Policy'),/frame-ancestors 'none'/);
     assert.match(html,/data-project-article/);assert.match(html,/&lt;script&gt;unsafe&lt;\/script&gt;/);
-    assert.match(html,/<figcaption>/);assert.doesNotMatch(html,/project-report/);
+    assert.match(html,/<figcaption>/);assert.match(html,/<h2>My work<\/h2>/);assert.doesNotMatch(html,/project-report/);
     assert.doesNotMatch(html,/Old summary|Old body|foreign.webp/);
     assert.equal((html.match(new RegExp(`src="/media/${own}"`,'g'))||[]).length,1);
     assert.ok(!html.includes(`/media/${foreign}`));
@@ -60,11 +60,11 @@ test('business opening keeps two paragraphs before each owned image and stays ah
   f.sqlite.prepare('UPDATE projects SET translations=? WHERE id=?').run(JSON.stringify(translations),projectId);
   for(const lang of ['zh','en','ja','fr']){
     const result=await f.call(`/${lang}/projects/${projectId}/`,{},'owner'),html=await result.text();assert.equal(result.status,200);
-    assert.match(html,/class="project-detail project-report"/);assert.doesNotMatch(html,/<figcaption>/);assert.match(html,/alt="Diagram description for accessibility"/);
+    assert.match(html,/class="project-detail project-report"/);assert.doesNotMatch(html,/<figcaption>|<h2>/);assert.match(html,/alt="Diagram description for accessibility"/);
     let previous=-1;
     for(const [index,id] of ids.slice(0,3).entries()){
-      const title=html.indexOf('<h2>Business group '+index+'</h2>'),text=html.indexOf('<p>First paragraph '+index+'</p><p>Second paragraph '+index+'</p>'),image=html.indexOf('src="/media/'+id+'"');
-      assert.ok(previous<title&&title<text&&text<image);previous=image;
+      const text=html.indexOf('<p>First paragraph '+index+'</p><p>Second paragraph '+index+'</p>'),image=html.indexOf('src="/media/'+id+'"');
+      assert.ok(previous<text&&text<image);previous=image;
       assert.equal((html.match(new RegExp('src="/media/'+id+'"','g'))||[]).length,1);
     }
     assert.ok(previous<html.indexOf('class="project-tech"'));assert.ok(previous<html.indexOf('Platform introduction'));
