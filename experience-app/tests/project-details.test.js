@@ -25,6 +25,7 @@ test('public case studies preserve administrator launch controls, escape text an
     assert.match(html,/data-project-article/);assert.match(html,/&lt;script&gt;unsafe&lt;\/script&gt;/);
     assert.match(html,/<figcaption>/);assert.match(html,/<h2>My work<\/h2>/);assert.doesNotMatch(html,/project-report/);
     assert.match(html,/<p class="project-tech">Python<\/p>/);
+    assert.ok(html.indexOf('src="/media/'+own+'"')<html.indexOf('<h2>My work</h2>'),'Ordinary case studies preserve their opening screenshot');
     assert.doesNotMatch(html,/Old summary|Old body|foreign.webp/);
     assert.equal((html.match(new RegExp(`src="/media/${own}"`,'g'))||[]).length,1);
     assert.ok(!html.includes(`/media/${foreign}`));
@@ -46,6 +47,9 @@ test('public case studies preserve administrator launch controls, escape text an
     assert.equal((list.match(/ data-project-detail>/g)||[]).length,2,'Only migrated projects open the modal');
     assert.match(list,/src="\/project-details.js"/);assert.match(list,/src="\/local-launch.js"/);
   }
+  for(const tr of Object.values(translations))tr.detail.intro='';
+  f.sqlite.prepare('UPDATE projects SET translations=? WHERE id=?').run(JSON.stringify(translations),projectId);
+  assert.match(await(await f.call(`/zh/projects/${projectId}/`,{},'owner')).text(),/<p class="project-intro"><\/p>/,'Ordinary case studies retain their legacy empty introduction');
   f.sqlite.prepare("UPDATE projects SET status='draft' WHERE id=?").run(projectId);
   assert.equal((await f.call(`/zh/projects/${projectId}/`)).status,404);
   assert.equal((await f.call(`/zh/projects/${projectId}/`,{},'owner')).status,200);
@@ -69,11 +73,17 @@ test('business opening keeps two paragraphs before each owned image and stays ah
       assert.equal((html.match(new RegExp('src="/media/'+id+'"','g'))||[]).length,1);
     }
     assert.ok(!html.includes('class="project-tech"'));assert.ok(previous<html.indexOf('Platform introduction'));
-    assert.ok(html.includes('Existing technical copy'));assert.ok(!html.includes('/media/'+foreign));
+    assert.ok(html.indexOf('Existing technical copy')<html.indexOf('src="/media/'+ids[3]+'"'),'Report images follow their own text instead of being hoisted');
+    assert.match(html,new RegExp('<section class="project-chapter"><p>Existing technical copy</p><figure[^]*?src="/media/'+ids[3]+'"'));
+    assert.ok(!html.includes('/media/'+foreign));
   }
   f.env.MEDIA={get:async()=>({body:'image'})};assert.equal((await f.call('/media/'+ids[0],{},null)).status,200);
   f.sqlite.prepare("UPDATE projects SET experience_keys='[\"ai_rd_lead\"]' WHERE id=?").run(projectId);
   assert.equal((await f.call('/media/'+ids[0],{},null)).status,404);assert.equal((await f.call('/media/'+ids[0])).status,404);
+  for(const tr of Object.values(translations))tr.detail.intro='';
+  f.sqlite.prepare('UPDATE projects SET translations=? WHERE id=?').run(JSON.stringify(translations),projectId);
+  const withoutIntro=await(await f.call(`/zh/projects/${projectId}/`,{},'owner')).text();
+  assert.doesNotMatch(withoutIntro,/class="project-intro"/,'An omitted report introduction does not leave an empty paragraph');
 });
 test('all confidential cards keep original covers and descriptions with disabled details and no status notes',async()=>{
   const f=await runtimeFixture();
