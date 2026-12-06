@@ -24,6 +24,7 @@ test('public case studies preserve administrator launch controls, escape text an
     assert.match(result.headers.get('Content-Security-Policy'),/frame-ancestors 'none'/);
     assert.match(html,/data-project-article/);assert.match(html,/&lt;script&gt;unsafe&lt;\/script&gt;/);
     assert.match(html,/<figcaption>/);assert.match(html,/<h2>My work<\/h2>/);assert.doesNotMatch(html,/project-report/);
+    assert.match(html,/<p class="project-tech">Python<\/p>/);
     assert.doesNotMatch(html,/Old summary|Old body|foreign.webp/);
     assert.equal((html.match(new RegExp(`src="/media/${own}"`,'g'))||[]).length,1);
     assert.ok(!html.includes(`/media/${foreign}`));
@@ -67,7 +68,7 @@ test('business opening keeps two paragraphs before each owned image and stays ah
       assert.ok(previous<text&&text<image);previous=image;
       assert.equal((html.match(new RegExp('src="/media/'+id+'"','g'))||[]).length,1);
     }
-    assert.ok(previous<html.indexOf('class="project-tech"'));assert.ok(previous<html.indexOf('Platform introduction'));
+    assert.ok(!html.includes('class="project-tech"'));assert.ok(previous<html.indexOf('Platform introduction'));
     assert.ok(html.includes('Existing technical copy'));assert.ok(!html.includes('/media/'+foreign));
   }
   f.env.MEDIA={get:async()=>({body:'image'})};assert.equal((await f.call('/media/'+ids[0],{},null)).status,200);
