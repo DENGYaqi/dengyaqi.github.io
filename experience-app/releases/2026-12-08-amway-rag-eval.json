@@ -1,0 +1,22 @@
+{
+  "release": "2026-12-08-amway-rag-eval-detail",
+  "milestone": "interim",
+  "follow_up_required": true,
+  "project_id": "1e6295f5-9be4-4a46-9a39-750ab34f74b0",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "detail_sha256": "720b6036c1218415829824c3f17ddefa8102874d6319f47bfcaece6b67ff3abe",
+  "media_manifest_sha256": "c1e503caf29db0f90ee177935272fdf9d052ce78b9e433af0fa57c07659b989d",
+  "new_private_media": 20,
+  "validation": {
+    "layouts": 12,
+    "image_viewer_checks": 60,
+    "related_tests": 19
+  },
+  "content_storage": "private D1 and R2",
+  "original_card_preserved": true
+}
