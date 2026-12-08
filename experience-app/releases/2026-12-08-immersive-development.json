@@ -1,0 +1,19 @@
+{
+  "release": "2026-12-08-immersive-development-detail",
+  "project_id": "62e6cdbd-6489-4f96-aa81-9206a8fee920",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "detail_sha256": "89ad551f7234b8851dcbf0518b4a85b6b3ae4e25f3ce3a69a76dd6bec9d2e9bc",
+  "media_manifest_sha256": "7f7f920c1ec73682db44a8e9aa4080c41f3aa6de36807bddf320fe0a9815f098",
+  "new_private_media": 15,
+  "validation": {
+    "layouts": 12,
+    "image_viewer_checks": 72
+  },
+  "content_storage": "private D1 and R2",
+  "original_card_preserved": true
+}
