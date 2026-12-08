@@ -1,0 +1,25 @@
+{
+  "release": "2026-12-08-yseop-lexicon-detail",
+  "milestone": "detail-revision",
+  "follow_up_required": false,
+  "project_id": "4b2af7dc-d579-4ca4-8ca0-99eea7680cbb",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "detail_sha256": "17da0d97b9806c2986e7eb0931f89327ea8929c8c4b085367a8e6c0363f3f65c",
+  "media_manifest_sha256": "3db789eaf8dd74a5281a9aa154503de01fc6aae68d1171805aece07f72dee695",
+  "new_private_media": 17,
+  "validation": {
+    "layouts": 12,
+    "image_viewer_checks": 96,
+    "related_tests": 19,
+    "full_tests": 166,
+    "worker_dry_run": true,
+    "gateway_dry_run": true
+  },
+  "content_storage": "private D1 and R2",
+  "original_card_preserved": true
+}
