@@ -1,0 +1,19 @@
+{
+  "release": "2026-12-08-amway-lightai-detail",
+  "project_id": "996a48dd-8852-4f7c-bd5b-0e36b8d9ac39",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "detail_sha256": "4b32c81f458acabbc31544c0f4c271ab08370fa605bde51b4dcc8ef42554119a",
+  "media_manifest_sha256": "6ebc8d5b3a676978a89a608c0830a9de513a5203fcca4860f909793589a3441c",
+  "new_private_media": 12,
+  "validation": {
+    "layouts": 12,
+    "image_viewer_checks": 72
+  },
+  "content_storage": "private D1 and R2",
+  "original_card_preserved": true
+}
