@@ -1,0 +1,23 @@
+{
+  "release": "2026-12-08-philips-icf-detail",
+  "milestone": "detail-revision",
+  "follow_up_required": true,
+  "project_id": "295ed9f8-e686-470a-a8f8-b74762f079ce",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "detail_sha256": "d574aeb67a07a8aa006de657c87a8585e1fab9c17a074157a8e09ce68e0ee15d",
+  "media_manifest_sha256": "3f05cd10e864714b160dc393be50697190865a2a0bbe58d8fc298cc5252d7afc",
+  "new_private_media": 15,
+  "validation": {
+    "layouts": 12,
+    "image_viewer_checks": 72,
+    "related_tests": 19,
+    "full_tests": 166
+  },
+  "content_storage": "private D1 and R2",
+  "original_card_preserved": true
+}
