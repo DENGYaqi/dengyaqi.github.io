@@ -1,0 +1,23 @@
+{
+  "release": "2026-12-08-braun-knowledge-detail",
+  "milestone": "detail-revision",
+  "follow_up_required": true,
+  "project_id": "2e620cce-393f-4d4f-bd53-927a56985c98",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "detail_sha256": "05001c69021f938edb1cd2f7b52ac7da4b0c2ec761cd069c96ce0e0a6d9ae97d",
+  "media_manifest_sha256": "cecb961043dcdf5c453885a2ca95b3e71a630daa091e42b19b165eb81e724149",
+  "new_private_media": 16,
+  "validation": {
+    "layouts": 12,
+    "image_viewer_checks": 84,
+    "related_tests": 19,
+    "full_tests": 166
+  },
+  "content_storage": "private D1 and R2",
+  "original_card_preserved": true
+}
