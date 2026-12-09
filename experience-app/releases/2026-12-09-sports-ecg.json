@@ -1,0 +1,30 @@
+{
+  "release": "2026-12-09-sports-ecg-detail",
+  "milestone": "detail-revision",
+  "follow_up_required": true,
+  "pending_screenshot_count": 5,
+  "project_id": "224f02ef-9c95-4f24-b2c0-2d61588b73be",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "detail_sha256": "447ab831d072c3f5ac0c4beaec268da695b76872b4c2c3c0dc1718dff4f3fab6",
+  "media_manifest_sha256": "2f09184a65d362bd5586e18472424d3513b4d0767f1aa1f054fea8d35e3f0e39",
+  "new_private_media": 9,
+  "body_images_per_language": 3,
+  "content_only": true,
+  "worker_deployed": false,
+  "validation": {
+    "full_tests": 167,
+    "local_layouts": 8,
+    "production_layouts": 8,
+    "production_languages": 4,
+    "production_media": 9,
+    "image_viewer_checks": 16,
+    "original_card_media_preserved": true,
+    "project_links_permissions_and_runtime_preserved": true
+  },
+  "content_storage": "private D1 and R2"
+}
