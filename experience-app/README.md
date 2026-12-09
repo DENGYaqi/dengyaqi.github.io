@@ -46,7 +46,7 @@ npm run dev
 
 采集前核对源码版本、真实入口、完整操作和结果，使用演示数据；不要录入客户信息、凭据或桌面通知。保留应用导航和结果区，长流程分段。缺少企业接口、设备或授权时，在四语介绍中说明已验证范围和具体阻碍；模拟数据、离线兜底及历史安装包必须标明。原录屏、私有清单、备份和项目正文均留在公开仓库外。
 
-工作、教育和其他项目列表共用项目卡片。四语 `translations[lang].showcase` 可填写 `type`、`platform`、`date`、`role`、`tags`、`stack`、`description` 和 `link_label`；`metadata_icons: true` 显示信息图标，`summary: ""` 隐藏列表摘要。场景封面使用同项目的 `cover_media_id`，配合 `cover_fit: "cover"` 铺满图片区及 `cover_only: true` 限制为列表封面；该图片不会加入详情截图，原有 `modules`、`slides`、正文、PDF 和启动入口保持独立。
+工作、教育和其他项目列表共用项目卡片。四语 `translations[lang].showcase` 可填写 `type`、`platform`、`duration_months`、`duration_estimated`、`role`、`contribution`、`tags`、`stack`、`implementation`、`description` 和 `link_label`。项目时间只显示正整数月数，四语月数与估算标记须一致；`duration_estimated` 只保留为资料核对标记，页面统一显示月数，不加估算前缀，未填月数时不显示时间，也不自动带入任职或学习日期。关联工作的项目统一显示该段工作的职位；个人、教育项目使用自己的 `role`，具体项目职责放在 `contribution`，详情页单独显示。`implementation` 为用户确认的实现方式，在卡片与详情中使用同一份数据，未填写时不显示，论文研究可填写“不涉及编码”。导入更新正文时，省略的月数、估算标记、职责与实现方式会保留原值；实现方式或职责显式填写 `null` 可清除。`metadata_icons: true` 显示信息图标，`summary: ""` 隐藏列表摘要。场景封面使用同项目的 `cover_media_id`，配合 `cover_fit: "cover"` 铺满图片区及 `cover_only: true` 限制为列表封面；该图片不会加入详情截图，原有 `modules`、`slides`、正文、PDF 和启动入口保持独立。
 
 替换顺序：
 

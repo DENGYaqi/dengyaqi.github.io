@@ -187,6 +187,22 @@ function prettyBody(text, headings = true) {
   }).join('');
 }
 
+function implementationMeta(showcase, lang) {
+  const method = showcase?.implementation;
+  return typeof method === 'string' && method.trim() ? `<p class="project-implementation showcase-stack-icons">${showcaseMetaIcon(5, copy[lang].implementationLabel)}<span>${escapeHtml(method)}</span></p>` : '';
+}
+
+function projectFacts(project, lang, withIcons) {
+  const s = project ? tr(project, lang).showcase || {} : {};
+  const work = (project?.experience_keys || []).map(experience).find(Boolean);
+  const duration = Number.isSafeInteger(s.duration_months) && s.duration_months > 0 ? new Intl.NumberFormat(lang, { style: 'unit', unit: 'month', unitDisplay: 'long' }).format(s.duration_months) : '';
+  return [['type', s.type], ['platform', s.platform], ['duration', duration], ['position', work ? experienceName(work, lang) : s.role]].map(([key, value], index) => value ? `<li data-project-fact="${key}">${withIcons ? showcaseMetaIcon(index) : ''}<span>${escapeHtml(value)}</span></li>` : '').join('');
+}
+
+function contributionMeta(showcase, lang) {
+  return showcase?.contribution ? `<p class="project-contribution">${copy[lang].contributionLabel}${escapeHtml(showcase.contribution)}</p>` : '';
+}
+
 function caseStudy(item, photos, lang, launch) {
   const t = tr(item, lang), info = t.detail, d = detailCopy[lang], s = t.showcase || {};
   const report = info.presentation === 'report';
@@ -194,9 +210,7 @@ function caseStudy(item, photos, lang, launch) {
   const raster = id => ['image/png', 'image/jpeg', 'image/webp'].includes(byId.get(id)?.content_type);
   const hero = raster(s.cover_media_id) ? `<img class="project-hero-image" src="/media/${url(s.cover_media_id)}" alt="">` : '';
   const icon = raster(s.icon_media_id) ? `<img src="/media/${url(s.icon_media_id)}" width="72" height="72" alt="">` : '';
-  const work = item.experience_keys.map(experience).find(Boolean);
-  const date = s.date || (typeof work?.date === 'object' ? work.date[lang] || work.date.zh : work?.date) || academicProjects[item.id]?.year;
-  const facts = [s.type, s.platform, date, s.role].map((value, index) => value ? `<li>${showcaseMetaIcon(index)}<span>${escapeHtml(value)}</span></li>` : '').join('');
+  const facts = projectFacts(item, lang, true);
   const used = new Set();
   const figure = id => {
     if (!raster(id) || used.has(id) || id === s.cover_media_id || id === s.icon_media_id) return '';
@@ -211,7 +225,7 @@ function caseStudy(item, photos, lang, launch) {
   const remaining = (info.media_ids || []).map(figure).join('');
   const explanation = info.scope ? '<div class="project-launch-note">' + prettyBody(String(info.scope).replace(/^## [^\n]+\n/gm, '')) + '</div>' : '';
   const launchArea = confidentialProject(item) && !requestableProject(item) ? explanation : explanation ? launch.replace('</p>', () => '</p>' + explanation) : launch;
-  return `<article class="project-detail${report ? ' project-report' : ''}" data-project-article data-title="${escapeHtml(t.title)}"><div class="project-hero">${hero}<div class="project-identity">${icon}<h1>${escapeHtml(t.title)}</h1></div></div><div class="project-story"><ul class="project-facts">${facts}</ul>${lead}${!report && s.stack?.length ? `<p class="project-tech">${s.stack.map(escapeHtml).join(' · ')}</p>` : ''}${(!report || info.intro) ? `<p class="project-intro">${escapeHtml(info.intro)}</p>` : ''}${openingScreen}${sections}${remaining ? `<section class="project-chapter">${report ? '' : `<h2>${d.screenshots}</h2>`}${remaining}</section>` : ''}${launchArea}</div></article>`;
+  return `<article class="project-detail${report ? ' project-report' : ''}" data-project-article data-title="${escapeHtml(t.title)}"><div class="project-hero">${hero}<div class="project-identity">${icon}<h1>${escapeHtml(t.title)}</h1></div></div><div class="project-story"><ul class="project-facts">${facts}</ul>${implementationMeta(s, lang)}${contributionMeta(s, lang)}${lead}${!report && s.stack?.length ? `<p class="project-tech">${s.stack.map(escapeHtml).join(' · ')}</p>` : ''}${(!report || info.intro) ? `<p class="project-intro">${escapeHtml(info.intro)}</p>` : ''}${openingScreen}${sections}${remaining ? `<section class="project-chapter">${report ? '' : `<h2>${d.screenshots}</h2>`}${remaining}</section>` : ''}${launchArea}</div></article>`;
 }
 
 function externalLink(href, label, className = '') {
@@ -273,15 +287,16 @@ function showcaseCarousel(slides, lang, title, projectId) {
   return `<section class="showcase-carousel" data-carousel aria-label="${escapeHtml(title)} · ${label}"><div class="carousel-window"><div class="carousel-track" data-track>${slides.map((slide, index) => `<figure data-slide${index ? ' hidden aria-hidden="true" inert' : ''}><a href="/media/${url(slide.media_id)}" data-image-group="${url(projectId)}" aria-haspopup="dialog" draggable="false"><img src="/media/${url(slide.media_id)}" alt="${escapeHtml(slide.caption || title)}" loading="lazy" decoding="async" draggable="false"></a></figure>`).join('')}</div></div><div class="carousel-dots" data-controls hidden>${slides.map((_, index) => `<button type="button" data-dot aria-label="${label} ${index + 1} · ${pause}" aria-current="${index === 0}"></button>`).join('')}</div></section>`;
 }
 
-function showcaseMetaIcon(index) {
+function showcaseMetaIcon(index, label = '') {
   const paths = [
     '<path d="m12 3 9 5v8l-9 5-9-5V8l9-5Z"/><path d="m3 8 9 5 9-5M12 13v8M7.5 5.5l9 5"/>',
     '<rect x="3" y="3" width="18" height="13" rx="2"/><path d="M8 21h8M12 16v5"/>',
     '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18M8 15h.01M12 15h.01M16 15h.01"/>',
     '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
     '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 9-3 3 3 3m8-6 3 3-3 3m-3-8-2 10"/>',
+    '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/>',
   ];
-  return `<svg class="showcase-meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${paths[index]}</svg>`;
+  return `<svg class="showcase-meta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" ${label ? `role="img" aria-label="${escapeHtml(label)}"` : 'aria-hidden="true"'} focusable="false">${label ? `<title>${escapeHtml(label)}</title>` : ''}${paths[index]}</svg>`;
 }
 
 function projectShowcase(project, media, experience, lang, ref = {}, publicView = false, access = {}) {
@@ -297,10 +312,9 @@ function projectShowcase(project, media, experience, lang, ref = {}, publicView 
   const source = experience.source || (experience.key ? `work-${experience.key}` : '');
   const href = project && !locked && (!publicView || t.detail) ? `/${lang}/projects/${url(project.id)}/${source ? `?from=${url(source)}` : ''}` : '';
   const detailAttribute = t.detail ? ' data-project-detail' : '';
-  const date = presentation.date || (typeof experience.date === 'object' ? experience.date[lang] || experience.date.zh : experience.date);
   const tags = (Array.isArray(presentation.tags) ? presentation.tags : []).map(tag => `<span>${escapeHtml(tag)}</span>`).join('');
   const withIcons = presentation.metadata_icons === true;
-  const facts = [presentation.type, presentation.platform, date, presentation.role].map((value, index) => value ? `<li>${withIcons ? `${showcaseMetaIcon(index)}<span>${escapeHtml(value)}</span>` : escapeHtml(value)}</li>` : '').join('');
+  const facts = projectFacts(project, lang, withIcons);
   const stack = Array.isArray(presentation.stack) && presentation.stack.length ? `<p class="showcase-stack${withIcons ? ' showcase-stack-icons' : ''}">${withIcons ? `${showcaseMetaIcon(4)}<span>` : ''}${presentation.stack.map(escapeHtml).join(' · ')}${withIcons ? '</span>' : ''}</p>` : '';
   const body = presentation.description || (publicView || locked ? t.detail?.intro : String(t.body || '').split(/\n\s*\n/)[0]);
   const summary = presentation.summary ?? (t.summary || c.pending);
@@ -321,6 +335,7 @@ function projectShowcase(project, media, experience, lang, ref = {}, publicView 
       <div class="showcase-body">
         <ul class="showcase-facts${withIcons ? ' showcase-facts-icons' : ''}">${facts}</ul>
         ${stack}
+        ${implementationMeta(presentation, lang)}
         ${summary ? `<p class="showcase-summary">${escapeHtml(summary)}</p>` : ''}
         ${body ? `<p class="showcase-description">${escapeHtml(body)}</p>` : ''}
         ${locked ? `<div class="actions"><button class="showcase-link" type="button" disabled>${accessCopy[lang].confidential}</button>${requestableProject(project) ? `<a class="showcase-link request-project" data-request-access href="/${lang}/request-access/?next=${encodeURIComponent(`/${lang}/projects/${project.id}/`)}">${requestsCopy[lang].link}</a>` : ''}</div>` : href ? `<a class="showcase-link" href="${href}"${detailAttribute}>${escapeHtml(presentation.link_label || c.open)} <span aria-hidden="true">→</span></a>` : ''}
@@ -536,7 +551,7 @@ async function handleGet(env, lang, path, admin, token, source, session) {
     const back = `<nav class="detail-back" aria-label="${c.projects}">${backLink}</nav>`;
     const topBack = `<nav class="detail-back detail-back-top" aria-label="${c.projects}">${backLink}${item.status === 'draft' ? `<span class="tag">${c.draft}</span>` : ''}</nav>`;
     const currentPath = selectedWork || selectedEducation ? `${path}?from=${source}` : path;
-    return response(page(lang, t.title || c.noTitle, `${topBack}<h1>${escapeHtml(t.title || c.noTitle)}</h1><p class="lead">${escapeHtml(t.summary)}</p><div>${linked}</div>${carousel}${academicDetails(item.id, lang)}<section class="prose" data-glossary-url="/${lang}/projects/${url(item.id)}/glossary/">${prettyBody(t.body)}</section>${demonstrations}${local ? '<script src="/local-launch.js" defer></script>' : ''}${gallery}${downloads}${launch}${back}<script src="/glossary.js" defer></script>${carousel ? '<script src="/showcase.js" defer></script>' : ''}${modules.some(module => module.poster_id) ? '<script src="/demos.js" defer></script>' : ''}`, admin, currentPath, token));
+    return response(page(lang, t.title || c.noTitle, `${topBack}<h1>${escapeHtml(t.title || c.noTitle)}</h1><ul class="project-facts">${projectFacts(item, lang, true)}</ul>${implementationMeta(t.showcase, lang)}${contributionMeta(t.showcase, lang)}<p class="lead">${escapeHtml(t.summary)}</p><div>${linked}</div>${carousel}${academicDetails(item.id, lang)}<section class="prose" data-glossary-url="/${lang}/projects/${url(item.id)}/glossary/">${prettyBody(t.body)}</section>${demonstrations}${local ? '<script src="/local-launch.js" defer></script>' : ''}${gallery}${downloads}${launch}${back}<script src="/glossary.js" defer></script>${carousel ? '<script src="/showcase.js" defer></script>' : ''}${modules.some(module => module.poster_id) ? '<script src="/demos.js" defer></script>' : ''}`, admin, currentPath, token));
   }
   if (path === `/${lang}/admin/requests/` || path === `/${lang}/admin/accounts/`) {
     if (!admin) return message(lang, c.adminOnly, 403);

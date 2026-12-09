@@ -26,6 +26,13 @@ const orderOf = value => {
   return order;
 };
 const sql = [];
+const metadataPatch = `json_object(${['zh', 'en', 'ja', 'fr'].map(lang => {
+  const fields = ['implementation', 'duration_months', 'duration_estimated', 'contribution'].map(field => {
+    const path = quote(`$.${lang}.showcase.${field}`);
+    return `${quote(field)},json(COALESCE(excluded.translations -> ${path},projects.translations -> ${path},'null'))`;
+  }).join(',');
+  return `${quote(lang)},json_object('showcase',json_object(${fields}))`;
+}).join(',')})`;
 const workKeys = new Set(experiences.map(item => item.key));
 const seenWork = new Set();
 for (const item of work) {
@@ -48,10 +55,13 @@ for (const project of projects) {
   if ((data.preserve_project_ids ?? []).includes(project.id)) throw new Error('Cannot replace a preserved project');
   if (!idPattern.test(project.id) || !['draft', 'published'].includes(project.status) || !Array.isArray(project.education_keys) || project.education_keys.some(key => !keyPattern.test(key)) || !Array.isArray(project.experience_keys ?? []) || (project.experience_keys ?? []).some(key => !keyPattern.test(key))) throw new Error('Project requires a UUID, status, and valid related keys');
   if (project.status === 'published' && !['zh', 'en', 'ja', 'fr'].every(lang => project.translations?.[lang]?.title && project.translations?.[lang]?.summary && project.translations?.[lang]?.body)) throw new Error('Published projects need four complete translations');
+  const showcases = ['zh', 'en', 'ja', 'fr'].map(lang => project.translations?.[lang]?.showcase || {});
+  if (showcases.some(item => item.duration_months !== undefined || item.duration_estimated !== undefined) && !showcases.every(item => Number.isSafeInteger(item.duration_months) && item.duration_months > 0 && item.duration_months === showcases[0].duration_months && (item.duration_estimated === undefined || typeof item.duration_estimated === 'boolean') && (item.duration_estimated ?? false) === (showcases[0].duration_estimated ?? false))) throw new Error('Project duration must use matching positive integer months and estimate flags in all four languages');
+  if (showcases.some(item => ['implementation', 'contribution'].some(key => item[key] !== undefined && item[key] !== null && typeof item[key] !== 'string'))) throw new Error('Project implementation and contribution must be text or null');
   const modules = ['zh', 'en', 'ja', 'fr'].map(lang => project.translations?.[lang]?.modules);
   if (modules.some(Boolean) && (!modules.every(items => Array.isArray(items) && items.length === modules[0].length && items.every((item, index) => idPattern.test(item.media_id) && item.media_id === modules[0][index].media_id && typeof item.title === 'string' && item.title.trim() && (item.poster_id === undefined || (idPattern.test(item.poster_id) && item.poster_id !== item.media_id)) && item.poster_id === modules[0][index].poster_id && (item.caption === undefined || (typeof item.caption === 'string' && item.caption.trim())))) || new Set(modules[0].map(item => item.media_id)).size !== modules[0].length)) throw new Error('Project GIF modules need matching GIF/poster IDs and translated titles/captions in all four languages');
   const now = new Date().toISOString();
-  sql.push(`INSERT INTO projects (id, status, sort_order, translations, experience_keys, education_keys, created_at, updated_at) VALUES (${quote(project.id)}, ${quote(project.status)}, ${orderOf(project.sort_order)}, ${quote(JSON.stringify(project.translations ?? {}))}, ${quote(JSON.stringify(project.experience_keys ?? []))}, ${quote(JSON.stringify(project.education_keys))}, ${quote(now)}, ${quote(now)}) ON CONFLICT(id) DO UPDATE SET status = excluded.status, sort_order = excluded.sort_order, translations = excluded.translations, experience_keys = excluded.experience_keys, education_keys = excluded.education_keys, updated_at = excluded.updated_at;`);
+  sql.push(`INSERT INTO projects (id, status, sort_order, translations, experience_keys, education_keys, created_at, updated_at) VALUES (${quote(project.id)}, ${quote(project.status)}, ${orderOf(project.sort_order)}, ${quote(JSON.stringify(project.translations ?? {}))}, ${quote(JSON.stringify(project.experience_keys ?? []))}, ${quote(JSON.stringify(project.education_keys))}, ${quote(now)}, ${quote(now)}) ON CONFLICT(id) DO UPDATE SET status = excluded.status, sort_order = excluded.sort_order, translations = json_patch(excluded.translations,${metadataPatch}), experience_keys = excluded.experience_keys, education_keys = excluded.education_keys, updated_at = excluded.updated_at;`);
 }
 if (data.media && projects.length) checkMediaReferences(data, media, [], projects.map(project => project.id));
 const retired = checkRetirements(data);

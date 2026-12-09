@@ -562,7 +562,8 @@ test('work showcases use protected project-owned covers and preserve localized d
     assert.ok(html.includes(`class="showcase-icon" src="/media/${ownIcon}"`));
     assert.ok(!html.includes(`/media/${foreignCover}`));
     assert.ok(html.includes(`href="/${lang}/projects/${id}/?from=work-ai_rd_lead"`));
-    assert.ok(html.includes(`Role ${lang}`));
+    assert.ok(html.includes(escapeHtml(experiences.find(item => item.key === 'ai_rd_lead').title[lang])));
+    assert.ok(!html.includes(`Role ${lang}`));
     assert.ok(html.includes(`Platform ${lang}`));
     assert.ok(html.includes('&lt;script&gt;'));
     assert.ok(html.includes(`Pending ${lang}`));
@@ -585,7 +586,7 @@ test('showcase metadata icons are opt-in, decorative, and preserve escaped conte
   const cookie = await loginCookie(DB, 'guest');
   const localized = Object.fromEntries(['zh', 'en', 'ja', 'fr'].map(lang => [lang, {
     ...translations[lang],
-    showcase: { metadata_icons: true, cover_fit: 'cover', cover_caption: '', summary: '', link_label: 'View <details>', type: 'AI <platform>', platform: 'Web', role: 'Lead', stack: ['Python', '<FastAPI>'], description: `Updated <description> ${lang}` },
+    showcase: { metadata_icons: true, duration_months: 3, cover_fit: 'cover', cover_caption: '', summary: '', link_label: 'View <details>', type: 'AI <platform>', platform: 'Web', role: 'Lead', stack: ['Python', '<FastAPI>'], description: `Updated <description> ${lang}` },
   }]));
   sqlite.prepare("UPDATE projects SET status='published',translations=? WHERE id=?").run(JSON.stringify(localized), id);
   for (const lang of ['zh', 'en', 'ja', 'fr']) {
