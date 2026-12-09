@@ -1,0 +1,27 @@
+{
+  "release": "2026-12-09-project-tags-layout",
+  "milestone": "project-metadata-layout-revision",
+  "projects": 31,
+  "languages": ["zh", "en", "ja", "fr"],
+  "metadata_sha256": "26abe2e4cd67aacc9ca0d2d70c80dd9095650a570e3867c85e17497b69fc5b24",
+  "code_commit": "af4bd28cc54bd58d08adc55c9e2c959751baa94a",
+  "worker_deployed": true,
+  "worker_version": "9fd7dbfb-1766-4234-999c-b516987eb8a2",
+  "validation": {
+    "release_tests": 171,
+    "production_metadata_records": 124,
+    "production_metadata_matches": true,
+    "production_browser_desktop_pages": 6,
+    "production_browser_desktop_card_instances": 66,
+    "production_other_languages_sampled": ["en", "ja", "fr"],
+    "production_chinese_work_phone_width": 390,
+    "production_checked_pages_horizontal_overflow": false,
+    "implementation_is_last_card_fact": true,
+    "standalone_card_implementation_rows": 0,
+    "research_methods_label_verified": true,
+    "concurrent_project_content_and_stack_preserved": true,
+    "code_commit_pages_workflow": "success"
+  },
+  "startup_policy_unchanged": true,
+  "content_storage": "private D1 and R2"
+}
