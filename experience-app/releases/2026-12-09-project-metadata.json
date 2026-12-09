@@ -1,0 +1,26 @@
+{
+  "release": "2026-12-09-project-metadata",
+  "milestone": "project-metadata-revision",
+  "projects": 31,
+  "languages": ["zh", "en", "ja", "fr"],
+  "metadata_sha256": "4b6eea73536f9b5de4c39664e4e6647a998a2213a805c12c96ea6e3b42f860bf",
+  "code_commit": "090fb17140357ea64d7ecb9b49ec93a6a8fdc53b",
+  "worker_deployed": true,
+  "worker_version": "0c9b87d1-ea5f-4ed4-ab63-e6f53ceacd91",
+  "validation": {
+    "release_tests": 170,
+    "production_metadata_records": 124,
+    "production_metadata_matches": true,
+    "production_list_pages": 12,
+    "production_list_cards": 132,
+    "production_list_durations_without_approximation": true,
+    "production_implementation_icons_verified": true,
+    "production_desktop_horizontal_overflow": false,
+    "production_chinese_work_metadata_rows_on_one_line": 21,
+    "production_chinese_work_phone_width": 390,
+    "production_chinese_work_phone_horizontal_overflow": false,
+    "code_commit_pages_workflow": "success"
+  },
+  "startup_policy_unchanged": true,
+  "content_storage": "private D1 and R2"
+}
