@@ -1,0 +1,36 @@
+{
+  "release": "2026-12-09-amisecole-detail",
+  "milestone": "detail-revision",
+  "project_id": "0c586318-df3f-482c-b90c-0bc9746e6087",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "approved_translations_sha256": "8ef430474c1026591cd2f9eec991086ebcf3c1408d69c71120b1869faf533527",
+  "published_translations_sha256": "7194d06c4a7c0d879ba88ba591f51c49f6707ca9b347f0115405fed17a24fe10",
+  "media_manifest_sha256": "64a25c07bf25c27184833c1d1105e3d18ae6d68a591e145aa970b705c7b0270d",
+  "hash_encoding": "SHA-256 of UTF-8 JSON.stringify",
+  "new_private_media": 11,
+  "content_only": true,
+  "worker_deployed": false,
+  "observed_worker_version": "9fd7dbfb-1766-4234-999c-b516987eb8a2",
+  "validation_code_commit": "af4bd28cc54bd58d08adc55c9e2c959751baa94a",
+  "concurrent_global_tag_and_stack_update_preserved": true,
+  "startup_policy_unchanged": true,
+  "original_card_media_preserved": true,
+  "validation": {
+    "release_tests": 171,
+    "production_languages": 4,
+    "production_detail_images_per_language": 6,
+    "production_selected_media": 14,
+    "production_access_checks": 5,
+    "production_narrative_and_images_match": true,
+    "production_access_and_runtime_relations_unchanged": true,
+    "production_desktop_opening_screenshot_verified": true,
+    "local_browser_checks": 14,
+    "production_mobile_interaction_check": "incomplete_browser_tool_timeout"
+  },
+  "content_storage": "private D1 and R2"
+}
