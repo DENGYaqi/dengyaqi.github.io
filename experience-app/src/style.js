@@ -35,7 +35,7 @@ main{max-width:1120px;margin:0 auto;padding:3.4rem 1rem 5rem}h1{font-size:clamp(
 .project-implementation{font-size:.85rem;line-height:1.7;color:#b9b4bd;margin:.5rem 0 0;overflow-wrap:anywhere}
 .project-contribution{font-size:.85rem;line-height:1.7;color:#b9b4bd;margin:.5rem 0 1rem;overflow-wrap:anywhere}
 .project-implementation+.showcase-description,.project-implementation+.showcase-summary{margin-top:.8rem}
-.showcase-stack+.showcase-description{margin-top:1.3rem}
+.showcase-stack+.showcase-description,.showcase-stack+.showcase-summary{margin-top:.8rem}
 .showcase-link{display:inline-flex;gap:.8rem;align-items:center;padding:.65rem 1.1rem;background:#ee7900;border-radius:999px;font-weight:700;line-height:1.5;color:#fff}.showcase-link:hover{background:#ff8b17;text-decoration:none}.showcase-link:disabled{background:#3b3b3b;color:#bfbfbf;cursor:not-allowed}.project-showcase a:focus-visible{outline:3px solid #ff9d36;outline-offset:-3px}.showcase-link:focus-visible,.showcase-heading a:focus-visible{outline-offset:4px}
 @media(max-width:850px){.project-showcase{grid-template-columns:minmax(0,1fr)}.showcase-cover{border-right:0;border-bottom:1px solid #454245;min-height:0;padding:1.2rem}.showcase-cover img,.showcase-cover .carousel-track img{max-height:400px}.showcase-cover .carousel-window{max-height:400px}.showcase-heading,.showcase-body{padding:1.3rem}.showcase-heading h3{font-size:1.65rem}}
 @media(max-width:620px){.work-showcases{gap:1.2rem}.project-showcase{border-radius:16px}.showcase-heading,.showcase-body{padding:1.1rem}.showcase-heading h3{font-size:1.4rem}.showcase-summary{font-size:1rem}.showcase-facts{font-size:.8rem}}

@@ -27,7 +27,7 @@ const orderOf = value => {
 };
 const sql = [];
 const metadataPatch = `json_object(${['zh', 'en', 'ja', 'fr'].map(lang => {
-  const fields = ['implementation', 'duration_months', 'duration_estimated', 'contribution'].map(field => {
+  const fields = ['implementation', 'duration_months', 'duration_estimated', 'contribution', 'tags', 'stack'].map(field => {
     const path = quote(`$.${lang}.showcase.${field}`);
     return `${quote(field)},json(COALESCE(excluded.translations -> ${path},projects.translations -> ${path},'null'))`;
   }).join(',');
@@ -58,6 +58,7 @@ for (const project of projects) {
   const showcases = ['zh', 'en', 'ja', 'fr'].map(lang => project.translations?.[lang]?.showcase || {});
   if (showcases.some(item => item.duration_months !== undefined || item.duration_estimated !== undefined) && !showcases.every(item => Number.isSafeInteger(item.duration_months) && item.duration_months > 0 && item.duration_months === showcases[0].duration_months && (item.duration_estimated === undefined || typeof item.duration_estimated === 'boolean') && (item.duration_estimated ?? false) === (showcases[0].duration_estimated ?? false))) throw new Error('Project duration must use matching positive integer months and estimate flags in all four languages');
   if (showcases.some(item => ['implementation', 'contribution'].some(key => item[key] !== undefined && item[key] !== null && typeof item[key] !== 'string'))) throw new Error('Project implementation and contribution must be text or null');
+  if (showcases.some(item => ['tags', 'stack'].some(key => item[key] != null && (!Array.isArray(item[key]) || item[key].some(value => typeof value !== 'string' || !value.trim()))))) throw new Error('Project tags and stack must be arrays of nonempty text or null');
   const modules = ['zh', 'en', 'ja', 'fr'].map(lang => project.translations?.[lang]?.modules);
   if (modules.some(Boolean) && (!modules.every(items => Array.isArray(items) && items.length === modules[0].length && items.every((item, index) => idPattern.test(item.media_id) && item.media_id === modules[0][index].media_id && typeof item.title === 'string' && item.title.trim() && (item.poster_id === undefined || (idPattern.test(item.poster_id) && item.poster_id !== item.media_id)) && item.poster_id === modules[0][index].poster_id && (item.caption === undefined || (typeof item.caption === 'string' && item.caption.trim())))) || new Set(modules[0].map(item => item.media_id)).size !== modules[0].length)) throw new Error('Project GIF modules need matching GIF/poster IDs and translated titles/captions in all four languages');
   const now = new Date().toISOString();

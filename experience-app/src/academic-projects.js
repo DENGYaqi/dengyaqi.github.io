@@ -257,6 +257,7 @@ export const academicProjects = {
     "hideDownloads": true
   },
   "d59c29b4-cb02-4e35-aa19-48ec280b8cf8": {
+    "researchOnly": true,
     "authors": [
       {
         "name": "邓雅琪",

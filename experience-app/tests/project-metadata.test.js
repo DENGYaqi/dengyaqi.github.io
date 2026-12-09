@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import experiences from '../src/experiences.json' with { type: 'json' };
-import { languages } from '../src/i18n.js';
+import { copy, languages } from '../src/i18n.js';
 import { escapeHtml } from '../src/worker.js';
 import { runtimeFixture, projectId } from './runtime-fixture.mjs';
 
@@ -71,7 +71,7 @@ test('actual content import preserves omitted metadata, accepts explicit correct
   const run = (script, args) => spawnSync(process.execPath, [script, ...args], { cwd: directory, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
   const check = result => assert.equal(result.status, 0, result.stderr + result.stdout);
   writeFileSync(join(directory, 'wrangler.jsonc'), JSON.stringify({ name: 'metadata-test', compatibility_date: '2026-09-27', d1_databases: [{ binding: 'DB', database_name: 'yaqi-projects', database_id: projectId }] }));
-  const old = Object.fromEntries(languages.map(lang => [lang, { title: 'Old', summary: 'Old', body: 'Old body', showcase: { role: 'Old role', implementation: 'Vibe Coding', duration_months: 3, duration_estimated: true, contribution: 'Existing contribution' } }]));
+  const old = Object.fromEntries(languages.map(lang => [lang, { title: 'Old', summary: 'Old', body: 'Old body', showcase: { role: 'Old role', implementation: 'Vibe Coding', duration_months: 3, duration_estimated: true, contribution: 'Existing contribution', tags: ['Activity capture', 'Privacy'], stack: ['Python'] } }]));
   const quote = value => "'" + String(value).replaceAll("'", "''") + "'";
   writeFileSync(join(directory, 'seed.sql'), readFileSync(new URL('../migrations/0001_initial.sql', import.meta.url), 'utf8') + readFileSync(new URL('../migrations/0002_education.sql', import.meta.url), 'utf8') + `INSERT INTO projects(id,translations,experience_keys,education_keys,created_at,updated_at) VALUES('${projectId}',${quote(JSON.stringify(old))},'[]','[]','','');`);
   check(run(cli, ['d1', 'execute', 'yaqi-projects', '--local', '--file', join(directory, 'seed.sql'), '--json']));
@@ -89,16 +89,57 @@ test('actual content import preserves omitted metadata, accepts explicit correct
   writeInput(); check(run(importer, [input, '--local']));
   for (const item of Object.values(current())) {
     assert.equal(item.body, 'New body');
-    assert.deepEqual(item.showcase, { implementation: 'Vibe Coding', duration_months: 3, duration_estimated: true, contribution: 'Existing contribution' });
+    assert.deepEqual(item.showcase, { implementation: 'Vibe Coding', duration_months: 3, duration_estimated: true, contribution: 'Existing contribution', tags: ['Activity capture', 'Privacy'], stack: ['Python'] });
   }
-  for (const item of Object.values(translations)) item.showcase = { duration_months: 6, duration_estimated: false, implementation: 'Manual', contribution: null };
+  for (const item of Object.values(translations)) item.showcase = { duration_months: 6, duration_estimated: false, implementation: 'Manual', contribution: null, tags: ['Data export'], stack: ['Java'] };
   writeInput(); check(run(importer, [input, '--local']));
-  for (const item of Object.values(current())) assert.deepEqual(item.showcase, { duration_months: 6, duration_estimated: false, implementation: 'Manual' });
+  for (const item of Object.values(current())) assert.deepEqual(item.showcase, { duration_months: 6, duration_estimated: false, implementation: 'Manual', tags: ['Data export'], stack: ['Java'] });
+  for (const item of Object.values(translations)) Object.assign(item.showcase, { tags: [], stack: [] });
+  writeInput(); check(run(importer, [input, '--local']));
+  for (const item of Object.values(current())) {
+    assert.deepEqual(item.showcase.tags, []);
+    assert.deepEqual(item.showcase.stack, []);
+  }
+  for (const [key, value] of [['tags', 'Feature'], ['stack', ['Python', ' ']], ['tags', [42]]]) {
+    translations.zh.showcase[key] = value;
+    writeInput();
+    const result = run(importer, [input]);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /arrays of nonempty text/);
+    translations.zh.showcase[key] = [];
+  }
   for (const invalid of [0, 1.5, '3', 4]) {
     translations.zh.showcase.duration_months = invalid;
     writeInput();
     const result = run(importer, [input]);
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /matching positive integer months/);
+  }
+});
+
+test('non-coding research displays translated methods in cards and all detail formats', async t => {
+  const f = await runtimeFixture();
+  t.after(() => f.sqlite.close());
+  const paper = 'd59c29b4-cb02-4e35-aa19-48ec280b8cf8';
+  f.addProject(paper, 'paper');
+  const translations = Object.fromEntries(languages.map(lang => [lang, {
+    title: 'Paper', summary: 'Summary', body: 'Body',
+    showcase: { metadata_icons: true, tags: ['Cultural diplomacy'], stack: ['Literature <review>', 'Qualitative analysis'], implementation: 'No coding' },
+  }]));
+  const save = () => f.sqlite.prepare('UPDATE projects SET translations=? WHERE id=?').run(JSON.stringify(translations), paper);
+  for (const lang of languages) {
+    for (const format of ['card', 'legacy', 'case-study', 'report']) {
+      if (['case-study', 'report'].includes(format)) translations[lang].detail = { presentation: format, intro: 'Introduction', sections: [] };
+      else delete translations[lang].detail;
+      save();
+      const response = await f.call(format === 'card' ? `/${lang}/projects/` : `/${lang}/projects/${paper}/`, {}, 'owner');
+      assert.equal(response.status, 200);
+      const html = await response.text();
+      const paragraph = html.match(/<p[^>]*data-research-methods[^>]*>(.*?)<\/p>/s)?.[1];
+      assert.ok(paragraph, format);
+      assert.ok(paragraph.includes(copy[lang].researchMethodsLabel));
+      assert.ok(paragraph.includes('Literature &lt;review&gt; · Qualitative analysis'));
+      assert.doesNotMatch(paragraph, /m8 9-3 3/);
+    }
   }
 });

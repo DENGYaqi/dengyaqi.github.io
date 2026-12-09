@@ -48,6 +48,8 @@ npm run dev
 
 工作、教育和其他项目列表共用项目卡片。四语 `translations[lang].showcase` 可填写 `type`、`platform`、`duration_months`、`duration_estimated`、`role`、`contribution`、`tags`、`stack`、`implementation`、`description` 和 `link_label`。项目时间只显示正整数月数，四语月数与估算标记须一致；`duration_estimated` 只保留为资料核对标记，页面统一显示月数，不加估算前缀，未填月数时不显示时间，也不自动带入任职或学习日期。关联工作的项目统一显示该段工作的职位；个人、教育项目使用自己的 `role`，具体项目职责放在 `contribution`，详情页单独显示。`implementation` 为用户确认的实现方式，在卡片与详情中使用同一份数据，未填写时不显示，论文研究可填写“不涉及编码”。导入更新正文时，省略的月数、估算标记、职责与实现方式会保留原值；实现方式或职责显式填写 `null` 可清除。`metadata_icons: true` 显示信息图标，`summary: ""` 隐藏列表摘要。场景封面使用同项目的 `cover_media_id`，配合 `cover_fit: "cover"` 铺满图片区及 `cover_only: true` 限制为列表封面；该图片不会加入详情截图，原有 `modules`、`slides`、正文、PDF 和启动入口保持独立。
 
+顶部 `tags` 使用 2—3 个当前语言的功能特点或研究主题，`stack` 集中列出已有资料支持的语言、框架、数据库、模型、协议与算法，避免上下重复。卡片中的实现方式带扳手图标，接在类型、平台、月数、职位之后，同组信息按可用宽度自然换行；技术栈独立展示，详情页单独显示实现方式。纯论文在 `src/academic-projects.js` 标记 `researchOnly: true`，其 `stack` 改填四语研究方法，卡片使用文档图标，卡片和详情显示“研究方法”标签。导入时省略 `tags`、`stack` 会保留现有值；显式提供数组会更新，空数组或 `null` 可清除。两者只接受非空字符串数组或 `null`。
+
 替换顺序：
 
 1. 导出旧项目、关联与媒体记录，下载旧对象并记录 SHA-256。在清单的 `preserve_project_ids` 中列出本次不处理的项目 ID。
