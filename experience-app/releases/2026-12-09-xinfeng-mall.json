@@ -1,0 +1,32 @@
+{
+  "release": "2026-12-09-xinfeng-mall-detail",
+  "milestone": "detail-revision",
+  "project_id": "2889fe1d-1ff5-4bbe-9663-3708a274f438",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "detail_sha256": "1aaecd7b45787c402f7842453b3c78cf6c763197a27003bf4206f83afd44ec2d",
+  "media_manifest_sha256": "8aea8c05f6d3e5434cf9b56bd5c17949909188f7978b2793f76d29ecf352fbea",
+  "new_private_media": 5,
+  "body_images_per_language": 6,
+  "content_only": true,
+  "worker_deployed": false,
+  "view_access": "public_detail_and_selected_images",
+  "startup_policy_unchanged": true,
+  "validation": {
+    "related_tests": 15,
+    "local_layouts": 8,
+    "production_layouts": 8,
+    "production_languages": 4,
+    "production_body_images": 6,
+    "image_viewer_checks": 48,
+    "production_content_matches": true,
+    "original_card_media_preserved": true,
+    "other_project_records_preserved": 30,
+    "access_and_runtime_relations_unchanged": true
+  },
+  "content_storage": "private D1 and R2"
+}
