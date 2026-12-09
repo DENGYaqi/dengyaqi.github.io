@@ -1,0 +1,26 @@
+{
+  "release": "2026-12-09-strategy-rd-phase-one-detail",
+  "milestone": "detail-revision",
+  "project_id": "d2755fa2-c2e9-4436-af47-460f29b575d8",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "detail_sha256": "bb813f2a9612d1549197607bdcb1368f826235a747bd89cdd60c10c198dc8ed0",
+  "media_manifest_sha256": "e9ac88b822916dad806bbfee047a962a6aba34402d6387b4915e429814e353aa",
+  "new_private_media": 12,
+  "validation": {
+    "layouts": 12,
+    "image_viewer_checks": 36,
+    "related_tests": 20,
+    "full_tests": 167,
+    "worker_dry_run": true,
+    "gateway_dry_run": true
+  },
+  "content_storage": "private D1 and R2",
+  "original_card_preserved": true,
+  "access": "administrator-only",
+  "startup_provided": false
+}
