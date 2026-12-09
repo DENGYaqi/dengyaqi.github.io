@@ -1,0 +1,34 @@
+{
+  "release": "2026-12-09-raft-detail",
+  "milestone": "detail-revision",
+  "project_id": "37f2a54b-2103-40f0-a18c-adea20001503",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "detail_sha256": "d285d8ebfc38996092980c4e16aafe00b67b08a6db722883b28fd303efa89aa8",
+  "media_manifest_sha256": "d777b5666aa8de734172e0a16206473b3d4e02fd7f9f6a7ee6314eaf1025145b",
+  "hash_encoding": "SHA-256 of UTF-8 JSON.stringify",
+  "new_private_media": 3,
+  "content_only": false,
+  "worker_deployed": true,
+  "worker_version": "b3abf3d6-4659-4845-8f36-08dd0539c89b",
+  "code_commit": "bc6b35d84e0c1e53a57dbc7929f7fd7050a7184b",
+  "confidential": false,
+  "view_access": "public_detail_and_selected_images",
+  "startup_policy_unchanged": true,
+  "validation": {
+    "release_tests": 167,
+    "production_languages": 4,
+    "production_images": 3,
+    "production_content_matches": true,
+    "access_and_runtime_relations_unchanged": true,
+    "production_desktop_verified": true,
+    "production_phone_image_viewer_verified": true,
+    "production_image_close_preserves_scroll": true
+  },
+  "content_storage": "private D1 and R2",
+  "original_card_media_preserved": true
+}
