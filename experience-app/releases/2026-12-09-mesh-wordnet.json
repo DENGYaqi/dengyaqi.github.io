@@ -1,0 +1,26 @@
+{
+  "release": "2026-12-09-mesh-wordnet-detail",
+  "milestone": "detail-revision",
+  "follow_up_required": false,
+  "project_id": "6c31d42f-ee8b-4761-a226-6e36956845ce",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "detail_sha256": "37e6b7429d5b42100854324c68899db14914cc2503e519f6207689fc985e5d24",
+  "media_manifest_sha256": "b67a9221da2f847deeba3cee86d4ed997142fa9cb678231f227356f0d1df98f3",
+  "new_private_media": 15,
+  "validation": {
+    "layouts": 12,
+    "image_viewer_checks": 72,
+    "related_tests": 19,
+    "full_tests": 166,
+    "worker_dry_run": true,
+    "gateway_dry_run": true,
+    "local_image_load_checks": 24
+  },
+  "content_storage": "private D1 and R2",
+  "original_card_preserved": true
+}
