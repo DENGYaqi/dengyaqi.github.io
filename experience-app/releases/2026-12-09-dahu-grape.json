@@ -1,0 +1,31 @@
+{
+  "release": "2026-12-09-dahu-grape-detail",
+  "milestone": "detail-revision",
+  "project_id": "c7804d31-4b50-4b34-90ae-807580631697",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "detail_sha256": "d19def2ce94d9ea8cbe85ca0ba499c4dc2cef1d10c858f71ddd764dd1b213046",
+  "media_manifest_sha256": "44a8fbae84ce8abe30717ed5bac89b845327c7f96d2e3c63863747f40cf7ae38",
+  "new_private_media": 2,
+  "content_only": true,
+  "worker_deployed": false,
+  "confidential": false,
+  "view_access": "public_detail_and_selected_images",
+  "startup_policy_unchanged": true,
+  "validation": {
+    "related_tests": 6,
+    "local_layouts": 8,
+    "production_languages": 4,
+    "production_images": 2,
+    "production_content_matches": true,
+    "access_and_runtime_relations_unchanged": true,
+    "production_desktop_first_view_verified": true,
+    "production_browser_interactions_reverified": false
+  },
+  "content_storage": "private D1 and R2",
+  "original_card_media_preserved": true
+}
