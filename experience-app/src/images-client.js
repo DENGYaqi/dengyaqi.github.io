@@ -15,7 +15,7 @@ export default String.raw`(() => {
 
   function fit() {
     if (!viewer.open) return;
-    const dimensions = fitImage(image.naturalWidth, image.naturalHeight, document.body.clientWidth * .96, window.innerHeight * .94);
+    const dimensions = fitImage(image.naturalWidth, image.naturalHeight, document.body.clientWidth * .96, window.innerHeight * .94 - parseFloat(getComputedStyle(viewer).paddingTop));
     image.style.width = dimensions ? dimensions.width + 'px' : '';
     image.style.height = dimensions ? dimensions.height + 'px' : '';
   }

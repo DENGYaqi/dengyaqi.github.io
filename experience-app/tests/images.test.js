@@ -49,11 +49,12 @@ test('page viewer enlarges only the clicked image, restores focus and handles er
   let restored, opened;
   document.addEventListener('image-viewer-open', e => { opened=e.detail.origin; });
   const window = new Element(); Object.assign(window,{innerWidth:1000,innerHeight:800,scrollX:10,scrollY:900,scrollTo:(x,y)=>{restored=[x,y];}});
-  runInNewContext(client,{document,window,Event,CustomEvent,getComputedStyle:()=>({maxHeight:'520px'})});
+  runInNewContext(client,{document,window,Event,CustomEvent,getComputedStyle:element=>element===viewer?{paddingTop:'68px'}:{maxHeight:'520px'}});
   assert.equal(stage.style.height,'225px');assert.equal(portrait.style.height,'225px');assert.equal(portrait.style.width,'101.25px');
   stage.clientWidth=240;window.emit('resize');assert.equal(stage.style.height,'135px');
   assert.ok(links[0].emit('click',{button:0}).defaultPrevented);
   assert.equal(viewer.open,true);assert.equal(opened,links[0]);assert.equal(controls.img.src,'/a');
+  assert.ok(Math.abs(parseFloat(controls.img.style.height)-684)<.001);assert.ok(Math.abs(parseFloat(controls.img.style.width)-342)<.001);
   viewer.emit('keydown',{key:'ArrowRight'});assert.equal(controls.img.src,'/a');
   controls.img.emit('error');assert.equal(controls['[data-image-error]'].hidden,false);
   controls['[data-image-close]'].emit('click');assert.equal(viewer.open,false);assert.equal(controls.img.src,undefined);
