@@ -1,0 +1,29 @@
+{
+  "release": "2026-12-09-artificial-joint-detail",
+  "milestone": "detail-revision",
+  "project_id": "a83a7b3b-6a43-40cf-96eb-f856042750c6",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "detail_sha256": "fd6db0506b1e591dbc235508b171ab434111b60fbb18e4db0e97fcdde7e0c627",
+  "media_manifest_sha256": "2ba8402c7a7b3a1037ee7d27bd84143a97fa8aad8f39c3a5bc07a59e750be375",
+  "new_private_media": 14,
+  "content_only": true,
+  "worker_deployed": false,
+  "confidential": false,
+  "view_access": "public_detail_and_selected_images",
+  "startup_policy_unchanged": true,
+  "validation": {
+    "related_tests": 10,
+    "local_layouts": 8,
+    "production_languages": 4,
+    "production_images": 14,
+    "production_content_matches": true,
+    "access_and_runtime_relations_unchanged": true
+  },
+  "content_storage": "private D1 and R2",
+  "original_card_media_preserved": true
+}
