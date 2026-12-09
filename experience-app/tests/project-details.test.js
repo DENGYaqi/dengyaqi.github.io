@@ -85,6 +85,21 @@ test('business opening keeps two paragraphs before each owned image and stays ah
   const withoutIntro=await(await f.call(`/zh/projects/${projectId}/`,{},'owner')).text();
   assert.doesNotMatch(withoutIntro,/class="project-intro"/,'An omitted report introduction does not leave an empty paragraph');
 });
+test('legacy confidential case studies show their scope without startup or nonexistent demo invitations',async t=>{
+  const f=await runtimeFixture();t.after(()=>f.sqlite.close());f.env.LAUNCH_ENABLED='false';
+  const ids=['d2755fa2-c2e9-4436-af47-460f29b575d8','72bd06d1-33dc-42c4-a6dc-f2befb8bc4cd','de6f9d07-4e77-4954-b941-e5ff6de00141'];
+  const translations=Object.fromEntries(['zh','en','ja','fr'].map(lang=>[lang,{title:'Confidential',summary:'Summary',body:'Body',detail:{presentation:'report',intro:'',sections:[],scope:'Confidential; no startup provided.'}}]));
+  for(const id of ids){
+    f.sqlite.prepare("INSERT INTO projects (id,status,sort_order,translations,experience_keys,education_keys,created_at,updated_at) VALUES (?,'published',0,?,'[]','[]','','')").run(id,JSON.stringify(translations));
+    for(const lang of ['zh','en','ja','fr']){
+      const result=await f.call(`/${lang}/projects/${id}/`,{},'owner'),html=await result.text();
+      assert.equal(result.status,200);assert.match(html,/Confidential; no startup provided\./);
+      assert.doesNotMatch(html,/class="launch-panel"|\/api\/projects\/[^/]+\/launch|data-local-launch=/);
+      assert.equal((await f.call(`/${lang}/projects/${id}/`,{},null)).status,404);
+    }
+  }
+});
+
 test('all confidential cards keep original covers and descriptions with disabled details and no status notes',async()=>{
   const f=await runtimeFixture();
   const ids=['2bb8a5ae-b497-4c45-a279-50ee19109b70','2b8eb971-4a53-42c9-ab14-7c8cc464add3','43a4da5e-4e57-40e8-be84-4ce80ce29dd3','62e6cdbd-6489-4f96-aa81-9206a8fee920','996a48dd-8852-4f7c-bd5b-0e36b8d9ac39','1e6295f5-9be4-4a46-9a39-750ab34f74b0','2e620cce-393f-4d4f-bd53-927a56985c98','295ed9f8-e686-470a-a8f8-b74762f079ce','d2755fa2-c2e9-4436-af47-460f29b575d8','72bd06d1-33dc-42c4-a6dc-f2befb8bc4cd','de6f9d07-4e77-4954-b941-e5ff6de00141'];

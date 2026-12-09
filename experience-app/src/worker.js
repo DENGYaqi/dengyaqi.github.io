@@ -210,7 +210,7 @@ function caseStudy(item, photos, lang, launch) {
   const sections = (info.sections || []).map(chapter).join('');
   const remaining = (info.media_ids || []).map(figure).join('');
   const explanation = info.scope ? '<div class="project-launch-note">' + prettyBody(String(info.scope).replace(/^## [^\n]+\n/gm, '')) + '</div>' : '';
-  const launchArea = explanation ? launch.replace('</p>', () => '</p>' + explanation) : launch;
+  const launchArea = confidentialProject(item) && !requestableProject(item) ? explanation : explanation ? launch.replace('</p>', () => '</p>' + explanation) : launch;
   return `<article class="project-detail${report ? ' project-report' : ''}" data-project-article data-title="${escapeHtml(t.title)}"><div class="project-hero">${hero}<div class="project-identity">${icon}<h1>${escapeHtml(t.title)}</h1></div></div><div class="project-story"><ul class="project-facts">${facts}</ul>${lead}${!report && s.stack?.length ? `<p class="project-tech">${s.stack.map(escapeHtml).join(' · ')}</p>` : ''}${(!report || info.intro) ? `<p class="project-intro">${escapeHtml(info.intro)}</p>` : ''}${openingScreen}${sections}${remaining ? `<section class="project-chapter">${report ? '' : `<h2>${d.screenshots}</h2>`}${remaining}</section>` : ''}${launchArea}</div></article>`;
 }
 
