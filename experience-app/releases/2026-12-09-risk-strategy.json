@@ -1,0 +1,33 @@
+{
+  "release": "2026-12-09-risk-strategy-detail",
+  "milestone": "detail-revision",
+  "follow_up_required": false,
+  "project_id": "de6f9d07-4e77-4954-b941-e5ff6de00141",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "detail_sha256": "c08de7d49d6e040b1b9497f161367d276cd812a6b7f14a6ee82355d94c0b0fe9",
+  "media_manifest_sha256": "bd93d0e2def63519acc5ededd85bbabfe68d1fcc98621c15d4b987af492986ce",
+  "new_private_media": 8,
+  "content_only": true,
+  "worker_deployed": false,
+  "confidential": true,
+  "view_access": "administrator_only",
+  "startup_available": false,
+  "validation": {
+    "full_tests": 167,
+    "worker_dry_run": true,
+    "gateway_dry_run": true,
+    "local_layouts": 12,
+    "production_languages": 4,
+    "production_private_images": 8,
+    "administrator_access": true,
+    "anonymous_and_ordinary_account_denied": true,
+    "accounts_permissions_and_links_unchanged": true
+  },
+  "content_storage": "private D1 and R2",
+  "original_card_media_preserved": true
+}
