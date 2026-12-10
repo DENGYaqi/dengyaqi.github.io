@@ -33,7 +33,6 @@ main{max-width:1120px;margin:0 auto;padding:3.4rem 1rem 5rem}h1{font-size:clamp(
 .showcase-facts li{display:flex;align-items:flex-start;gap:.35rem;max-width:100%}.showcase-stack-icons{display:flex;align-items:flex-start;gap:.5rem}.showcase-meta-icon{width:1.25rem;height:1.25rem;flex:none;opacity:.8}.showcase-facts span,.project-facts span,.showcase-stack-icons span{min-width:0;overflow-wrap:anywhere}
 .showcase-summary{font-size:1.03rem;line-height:1.8;margin:1.3rem 0 .8rem;color:#eee9e5}.showcase-description{font-size:.94rem;line-height:1.85;color:#c5bfc7;margin:0 0 1.5rem;white-space:pre-wrap;overflow-wrap:anywhere}
 .project-implementation{font-size:.85rem;line-height:1.7;color:#b9b4bd;margin:.5rem 0 0;overflow-wrap:anywhere}
-.project-contribution{font-size:.85rem;line-height:1.7;color:#b9b4bd;margin:.5rem 0 1rem;overflow-wrap:anywhere}
 .project-implementation+.showcase-description,.project-implementation+.showcase-summary{margin-top:.8rem}
 .showcase-stack+.showcase-description,.showcase-stack+.showcase-summary{margin-top:.8rem}
 .showcase-link{display:inline-flex;gap:.8rem;align-items:center;padding:.65rem 1.1rem;background:#ee7900;border-radius:999px;font-weight:700;line-height:1.5;color:#fff}.showcase-link:hover{background:#ff8b17;text-decoration:none}.showcase-link:disabled{background:#3b3b3b;color:#bfbfbf;cursor:not-allowed}.project-showcase a:focus-visible{outline:3px solid #ff9d36;outline-offset:-3px}.showcase-link:focus-visible,.showcase-heading a:focus-visible{outline-offset:4px}

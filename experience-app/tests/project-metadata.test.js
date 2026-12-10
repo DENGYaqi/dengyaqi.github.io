@@ -11,7 +11,7 @@ import { copy, languages } from '../src/i18n.js';
 import { escapeHtml } from '../src/worker.js';
 import { runtimeFixture, projectId } from './runtime-fixture.mjs';
 
-test('project metadata shows plain month durations and the same job title across lists and detail formats', async t => {
+test('project metadata shows plain month durations and consistent job titles without contribution rows', async t => {
   const f = await runtimeFixture();
   t.after(() => f.sqlite.close());
   const translations = Object.fromEntries(languages.map(lang => [lang, {
@@ -38,7 +38,7 @@ test('project metadata shows plain month durations and the same job title across
         assert.ok(html.includes(`<span>${escapeHtml(duration)}</span></li>`));
         assert.ok(html.includes(`<span>${escapeHtml(job.title[lang])}</span></li>`));
         assert.doesNotMatch(html, /Wrong position|Obsolete date/);
-        if (!['work', 'education'].includes(format)) assert.ok(html.includes('Built &lt;module&gt;'));
+        assert.doesNotMatch(html, /project-contribution|Built &lt;module&gt;/);
       }
     }
   }

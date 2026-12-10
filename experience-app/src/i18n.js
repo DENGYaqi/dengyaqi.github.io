@@ -3,7 +3,6 @@ export const languages = ['zh', 'en', 'ja', 'fr'];
 export const copy = {
   zh: {
     implementationLabel: '实现方式：',
-    contributionLabel: '项目职责：',
     researchMethodsLabel: '研究方法：',
     demoPlay: '播放演示', demoStop: '停止演示', demoZoom: '放大查看', demoSize: '原始尺寸', demoClose: '关闭', demoError: '演示加载失败，请刷新页面或重新登录后重试。',
     site: '邓雅琪', projects: '项目展示', otherProjects: '其他项目', experiences: '工作经历', education: '教育经历', backToWork: '返回工作经历', backToEducation: '返回教育经历', educationEmpty: '教育经历资料尚未添加。', downloads: '学术报告下载', admin: '内容管理', back: '返回主页', logout: '退出登录',
@@ -21,7 +20,6 @@ export const copy = {
   },
   en: {
     implementationLabel: 'Development method: ',
-    contributionLabel: 'Contribution: ',
     researchMethodsLabel: 'Research methods: ',
     demoPlay: 'Play demo', demoStop: 'Stop demo', demoZoom: 'Enlarge', demoSize: 'Original size', demoClose: 'Close', demoError: 'Could not load the demo. Refresh the page or sign in again.',
     site: 'Deng Yaqi', projects: 'Projects', otherProjects: 'Other projects', experiences: 'Experience', education: 'Education', backToWork: 'Back to experience', backToEducation: 'Back to education', educationEmpty: 'Education details have not been added yet.', downloads: 'Academic reports', admin: 'Manage projects', back: 'Back to home', logout: 'Sign out',
@@ -39,7 +37,6 @@ export const copy = {
   },
   ja: {
     implementationLabel: '開発方法：',
-    contributionLabel: '担当：',
     researchMethodsLabel: '研究方法：',
     demoPlay: 'デモを再生', demoStop: '停止', demoZoom: '拡大表示', demoSize: '元のサイズ', demoClose: '閉じる', demoError: 'デモを読み込めません。ページを更新するか、再度ログインしてください。',
     site: '鄧雅琪', projects: 'プロジェクト', otherProjects: 'その他のプロジェクト', experiences: '職歴', education: '学歴', backToWork: '職歴に戻る', backToEducation: '学歴に戻る', educationEmpty: '学歴の詳細はまだ登録されていません。', downloads: '研究報告書', admin: 'コンテンツ管理', back: 'ホームに戻る', logout: 'ログアウト',
@@ -57,7 +54,6 @@ export const copy = {
   },
   fr: {
     implementationLabel: 'Mode de développement : ',
-    contributionLabel: 'Contribution : ',
     researchMethodsLabel: 'Méthodes de recherche : ',
     demoPlay: 'Lire la démo', demoStop: 'Arrêter', demoZoom: 'Agrandir', demoSize: 'Taille originale', demoClose: 'Fermer', demoError: 'Impossible de charger la démo. Actualisez la page ou reconnectez-vous.',
     site: 'Deng Yaqi', projects: 'Projets', otherProjects: 'Autres projets', experiences: 'Parcours', education: 'Formation', backToWork: 'Retour au parcours', backToEducation: 'Retour à la formation', educationEmpty: 'Les informations de formation ne sont pas encore disponibles.', downloads: 'Rapports universitaires', admin: 'Gérer les projets', back: 'Retour à l’accueil', logout: 'Déconnexion',

@@ -201,10 +201,6 @@ function projectFacts(project, lang, withIcons) {
   return [['type', s.type], ['platform', s.platform], ['duration', duration], ['position', work ? experienceName(work, lang) : s.role]].map(([key, value], index) => value ? `<li data-project-fact="${key}">${withIcons ? showcaseMetaIcon(index) : ''}<span>${escapeHtml(value)}</span></li>` : '').join('');
 }
 
-function contributionMeta(showcase, lang) {
-  return showcase?.contribution ? `<p class="project-contribution">${copy[lang].contributionLabel}${escapeHtml(showcase.contribution)}</p>` : '';
-}
-
 function projectStack(project, lang, className, withIcons = false) {
   const stack = project ? tr(project, lang).showcase?.stack : null;
   if (!Array.isArray(stack) || !stack.length) return '';
@@ -235,7 +231,7 @@ function caseStudy(item, photos, lang, launch) {
   const remaining = (info.media_ids || []).map(figure).join('');
   const explanation = info.scope ? '<div class="project-launch-note">' + prettyBody(String(info.scope).replace(/^## [^\n]+\n/gm, '')) + '</div>' : '';
   const launchArea = confidentialProject(item) && !requestableProject(item) ? explanation : explanation ? launch.replace('</p>', () => '</p>' + explanation) : launch;
-  return `<article class="project-detail${report ? ' project-report' : ''}" data-project-article data-title="${escapeHtml(t.title)}"><div class="project-hero">${hero}<div class="project-identity">${icon}<h1>${escapeHtml(t.title)}</h1></div></div><div class="project-story"><ul class="project-facts">${facts}</ul>${implementationMeta(s, lang)}${contributionMeta(s, lang)}${lead}${!report || academicProjects[item.id]?.researchOnly ? projectStack(item, lang, 'project-tech') : ''}${(!report || info.intro) ? `<p class="project-intro">${escapeHtml(info.intro)}</p>` : ''}${openingScreen}${sections}${remaining ? `<section class="project-chapter">${report ? '' : `<h2>${d.screenshots}</h2>`}${remaining}</section>` : ''}${launchArea}</div></article>`;
+  return `<article class="project-detail${report ? ' project-report' : ''}" data-project-article data-title="${escapeHtml(t.title)}"><div class="project-hero">${hero}<div class="project-identity">${icon}<h1>${escapeHtml(t.title)}</h1></div></div><div class="project-story"><ul class="project-facts">${facts}</ul>${implementationMeta(s, lang)}${lead}${!report || academicProjects[item.id]?.researchOnly ? projectStack(item, lang, 'project-tech') : ''}${(!report || info.intro) ? `<p class="project-intro">${escapeHtml(info.intro)}</p>` : ''}${openingScreen}${sections}${remaining ? `<section class="project-chapter">${report ? '' : `<h2>${d.screenshots}</h2>`}${remaining}</section>` : ''}${launchArea}</div></article>`;
 }
 
 function externalLink(href, label, className = '') {
@@ -561,7 +557,7 @@ async function handleGet(env, lang, path, admin, token, source, session) {
     const back = `<nav class="detail-back" aria-label="${c.projects}">${backLink}</nav>`;
     const topBack = `<nav class="detail-back detail-back-top" aria-label="${c.projects}">${backLink}${item.status === 'draft' ? `<span class="tag">${c.draft}</span>` : ''}</nav>`;
     const currentPath = selectedWork || selectedEducation ? `${path}?from=${source}` : path;
-    return response(page(lang, t.title || c.noTitle, `${topBack}<h1>${escapeHtml(t.title || c.noTitle)}</h1><ul class="project-facts">${projectFacts(item, lang, true)}</ul>${implementationMeta(t.showcase, lang)}${contributionMeta(t.showcase, lang)}${academicProjects[item.id]?.researchOnly ? projectStack(item, lang, 'project-tech') : ''}<p class="lead">${escapeHtml(t.summary)}</p><div>${linked}</div>${carousel}${academicDetails(item.id, lang)}<section class="prose" data-glossary-url="/${lang}/projects/${url(item.id)}/glossary/">${prettyBody(t.body)}</section>${demonstrations}${local ? '<script src="/local-launch.js" defer></script>' : ''}${gallery}${downloads}${launch}${back}<script src="/glossary.js" defer></script>${carousel ? '<script src="/showcase.js" defer></script>' : ''}${modules.some(module => module.poster_id) ? '<script src="/demos.js" defer></script>' : ''}`, admin, currentPath, token));
+    return response(page(lang, t.title || c.noTitle, `${topBack}<h1>${escapeHtml(t.title || c.noTitle)}</h1><ul class="project-facts">${projectFacts(item, lang, true)}</ul>${implementationMeta(t.showcase, lang)}${academicProjects[item.id]?.researchOnly ? projectStack(item, lang, 'project-tech') : ''}<p class="lead">${escapeHtml(t.summary)}</p><div>${linked}</div>${carousel}${academicDetails(item.id, lang)}<section class="prose" data-glossary-url="/${lang}/projects/${url(item.id)}/glossary/">${prettyBody(t.body)}</section>${demonstrations}${local ? '<script src="/local-launch.js" defer></script>' : ''}${gallery}${downloads}${launch}${back}<script src="/glossary.js" defer></script>${carousel ? '<script src="/showcase.js" defer></script>' : ''}${modules.some(module => module.poster_id) ? '<script src="/demos.js" defer></script>' : ''}`, admin, currentPath, token));
   }
   if (path === `/${lang}/admin/requests/` || path === `/${lang}/admin/accounts/`) {
     if (!admin) return message(lang, c.adminOnly, 403);
