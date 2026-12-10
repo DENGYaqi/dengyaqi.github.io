@@ -1,0 +1,29 @@
+{
+  "release": "2026-12-10-blind-airstrike-detail",
+  "milestone": "detail-revision",
+  "project_id": "48e86eff-5724-4f40-ba12-222bc23d3646",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "detail_sha256": "d4cd0376cf3b4399af04ab328a545de7816bd5c4f0092ace2e37a2f220933ba3",
+  "media_manifest_sha256": "4494d48604e05dccee3bc6a31cd291a382d99075456f35216ce6e84e06872a44",
+  "new_private_media": 10,
+  "content_only": true,
+  "worker_deployed": false,
+  "confidential": false,
+  "view_access": "public_detail_and_selected_images",
+  "startup_policy_unchanged": true,
+  "validation": {
+    "related_tests": 27,
+    "local_layouts": 8,
+    "production_languages": 4,
+    "production_images": 10,
+    "production_content_matches": true,
+    "access_and_runtime_relations_unchanged": true
+  },
+  "content_storage": "private D1 and R2",
+  "original_card_media_preserved": true
+}
