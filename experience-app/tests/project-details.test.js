@@ -94,14 +94,17 @@ test('legacy confidential case studies show their scope without startup or nonex
     for(const lang of ['zh','en','ja','fr']){
       const result=await f.call(`/${lang}/projects/${id}/`,{},'owner'),html=await result.text();
       assert.equal(result.status,200);assert.match(html,/Confidential; no startup provided\./);
+      const label={zh:'无源码',en:'no source code available',ja:'ソースコードなし',fr:'code source indisponible'}[lang];
+      assert.ok(html.indexOf(label)>0 && html.indexOf(label)<html.indexOf('Confidential; no startup provided.'));
       assert.doesNotMatch(html,/class="launch-panel"|\/api\/projects\/[^/]+\/launch|data-local-launch=/);
       assert.equal((await f.call(`/${lang}/projects/${id}/`,{},null)).status,404);
     }
   }
 });
 
-test('all confidential cards keep original covers and descriptions with disabled details and no status notes',async()=>{
+test('confidential cards preserve their presentation and distinguish unavailable from private source code',async t=>{
   const f=await runtimeFixture();
+  t.after(()=>f.sqlite.close());
   const ids=['2bb8a5ae-b497-4c45-a279-50ee19109b70','2b8eb971-4a53-42c9-ab14-7c8cc464add3','43a4da5e-4e57-40e8-be84-4ce80ce29dd3','62e6cdbd-6489-4f96-aa81-9206a8fee920','996a48dd-8852-4f7c-bd5b-0e36b8d9ac39','1e6295f5-9be4-4a46-9a39-750ab34f74b0','2e620cce-393f-4d4f-bd53-927a56985c98','295ed9f8-e686-470a-a8f8-b74762f079ce','d2755fa2-c2e9-4436-af47-460f29b575d8','72bd06d1-33dc-42c4-a6dc-f2befb8bc4cd','de6f9d07-4e77-4954-b941-e5ff6de00141'];
   const translations=(note,cover)=>JSON.stringify(Object.fromEntries(['zh','en','ja','fr'].map(lang=>[lang,{title:`Project ${lang}`,summary:'Summary',body:'Description',showcase:{note,cover_media_id:cover,description:cover?'Original public introduction':''}}])));
   f.sqlite.prepare('UPDATE projects SET translations=? WHERE id=?').run(translations('Remove status note'),projectId);
@@ -116,6 +119,16 @@ test('all confidential cards keep original covers and descriptions with disabled
     const label={zh:'保密项目',en:'Confidential project',ja:'機密プロジェクト',fr:'Projet confidentiel'}[lang];
     assert.equal((html.match(new RegExp(`<button class="showcase-link" type="button" disabled>${label}</button>`,'g'))||[]).length,ids.length);
     assert.equal((html.match(/Original public introduction/g)||[]).length,ids.length);
+    const variants={zh:['无源码','无公开源码'],en:['no source code available','source code is not public'],ja:['ソースコードなし','ソースコード非公開'],fr:['code source indisponible','code source non public']}[lang];
+    for(const who of [null,'guest','owner']){
+      const visible=await(await f.call(`/${lang}/projects/`,{},who)).text();
+      const notes=[...visible.matchAll(/<p class="project-confidential-note">(.*?)<\/p>/g)].map(match=>match[1]);
+      assert.equal(notes.length,11);
+      assert.equal(notes.filter(note=>note.includes(variants[0])).length,3);
+      assert.equal(notes.filter(note=>note.includes(variants[1])).length,8);
+    }
+    const full=await(await f.call(`/${lang}/projects/${ids[0]}/`,{},'owner')).text();
+    assert.ok(full.includes(variants[1]),'The non-report detail layout also explains private source code');
     for(const cover of covers)assert.ok(html.includes(`src="/media/${cover}"`));
     for(const id of ids)assert.ok(!html.includes(`/${lang}/projects/${id}/`));
     assert.ok(html.includes(`/${lang}/projects/${projectId}/`));

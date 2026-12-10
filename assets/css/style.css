@@ -703,6 +703,7 @@ section {
 
 .timeline-summary {
   margin-bottom: 0.95rem;
+  white-space: pre-line;
 }
 
 .timeline-list {
