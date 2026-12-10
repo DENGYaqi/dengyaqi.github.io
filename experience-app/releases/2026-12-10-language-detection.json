@@ -1,0 +1,34 @@
+{
+  "release": "2026-12-10-language-detection-detail",
+  "milestone": "detail-revision",
+  "project_id": "389ee095-c0fc-4a22-bb0e-47a323aa43d8",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "approved_detail_sha256": "901a4cf0710dc9989fcf9e14edfe9d635298a0eb6752408ed4912f7fb39eabdf",
+  "published_translations_sha256": "83410ccb30981503965be4686f1511d073f55022be4528ecd31bd5db83b068d2",
+  "selected_media_sha256": "c01a095aa0685eb24924458380173200c3c085a31ca85228a70c69fdadc16377",
+  "hash_encoding": "SHA-256 of compact UTF-8 JSON",
+  "new_private_media": 4,
+  "content_only": true,
+  "worker_deployed": false,
+  "validation_code_commit": "0898c78728f2675aa0563179e343a29b96f46fcf",
+  "content_storage": "private D1 and R2",
+  "startup_policy_unchanged": true,
+  "view_access_unchanged": true,
+  "original_card_media_preserved": true,
+  "online_metadata_tags_and_stack_preserved": true,
+  "validation": {
+    "related_tests": 21,
+    "production_languages": 4,
+    "production_selected_media": 4,
+    "production_content_matches": true,
+    "access_and_runtime_relations_unchanged": true,
+    "production_chinese_dom_verified": true,
+    "production_responsive_interactions_reverified": false,
+    "local_four_language_layouts": 8
+  }
+}
