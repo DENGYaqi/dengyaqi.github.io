@@ -1,0 +1,35 @@
+{
+  "release": "2026-12-10-steam-reviews-detail",
+  "milestone": "detail-revision",
+  "project_id": "74362ce1-49ca-4414-822e-71e24e13b70a",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "detail_sha256": "ee619a1270e8a64369201029aca81048c76a64e5ae80ca826933b559b2b62a30",
+  "media_manifest_sha256": "3c45b4f2988d0886eb5f4b641b4d99aeb1f452312d539a1310e4008fa4820c22",
+  "hash_encoding": "SHA-256 of UTF-8 JSON.stringify",
+  "new_private_media": 2,
+  "content_only": true,
+  "worker_deployed": false,
+  "confidential": false,
+  "view_access": "public_detail_and_selected_images",
+  "startup_policy_unchanged": true,
+  "validation": {
+    "related_tests": 59,
+    "local_layouts": 8,
+    "production_languages": 4,
+    "production_images": 2,
+    "production_content_matches": true,
+    "access_and_runtime_relations_unchanged": true,
+    "production_desktop_verified": true,
+    "production_phone_image_viewer_verified": true,
+    "production_image_close_preserves_scroll": true,
+    "production_browser_languages": 1,
+    "production_browser_images": 1
+  },
+  "content_storage": "private D1 and R2",
+  "original_card_media_preserved": true
+}
