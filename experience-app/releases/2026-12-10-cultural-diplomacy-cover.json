@@ -1,0 +1,27 @@
+{
+  "release": "2026-12-10-cultural-diplomacy-cover",
+  "milestone": "cover-replacement",
+  "project_id": "d59c29b4-cb02-4e35-aa19-48ec280b8cf8",
+  "languages": ["zh", "en", "ja", "fr"],
+  "cover_media_id": "9179f218-793b-4492-9c46-56886688eb55",
+  "cover_sha256": "978bec23a5bf0d9709a9ea5e14b54d15f66b5ad4df363e2fdbab6932be1f17b4",
+  "cover_dimensions": { "width": 1448, "height": 1086 },
+  "new_private_media": 1,
+  "content_only": true,
+  "worker_deployed": false,
+  "validation_code_commit": "eb0ee98af7b655833eb80f088c915b62985eb233",
+  "validation": {
+    "local_rendered_pages": 8,
+    "production_language_cover_references": 4,
+    "uploaded_object_hash_matches": true,
+    "production_desktop_cover_loaded": true,
+    "production_phone_cover_loaded": true,
+    "production_phone_width": 390,
+    "production_phone_horizontal_overflow": false,
+    "unrelated_project_content_unchanged": true,
+    "original_media_records_preserved": true
+  },
+  "view_access_unchanged": true,
+  "startup_policy_unchanged": true,
+  "content_storage": "private D1 and R2"
+}
