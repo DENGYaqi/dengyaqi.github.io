@@ -16,6 +16,18 @@ import { localCatalog, localLaunchPanel, localProjectEnabled } from '../src/loca
 const id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', hash='a'.repeat(64);
 const program = {executable:process.execPath,sha256:hash,cwd:tmpdir(),args:[],files:[]};
 const project = {title:'Demo',mode:'native',timeout_seconds:5,programs:[program]};
+test('named shared processes are reused across entries and model readiness runs before spawning',async t=>{
+  const {store}=await storage(t),f=fixture(),events=[];
+  f.runtime.docker={runReadiness:async()=>events.push('model')};
+  const originalSpawn=f.runtime.spawn;
+  f.runtime.spawn=async(...args)=>{events.push('spawn');return originalSpawn(...args);};
+  const shared={...program,key:'api'};
+  await f.runtime.launch({...project,programs:[shared],readiness_program:program},id,store,()=>{},()=>{});
+  await f.runtime.launch({...project,programs:[shared]},id,store,()=>{},()=>{});
+  assert.deepEqual(events,['model','spawn']);assert.equal(f.spawnCount,1);
+  assert.equal(store.instance(`${id}:api`).pid,10);
+  await assert.rejects(f.runtime.launch({...project,programs:[{...shared,args:['other']}]},id,store,()=>{},()=>{}),/busy/);
+});
 async function storage(t) {
   const directory=await mkdtemp(join(tmpdir(),'yaqi-native-'));
   const store=new LocalState(join(directory,'state.sqlite'));

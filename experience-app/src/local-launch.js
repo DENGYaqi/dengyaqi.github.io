@@ -20,8 +20,9 @@ export function localCatalog(env) {
     }
     if (!catalog || Array.isArray(catalog) || typeof catalog !== 'object') return {};
     for (const [id,item] of Object.entries(catalog)) {
-      if (!uuidPattern.test(id) || !item || !['web','desktop','android','sample','document','unavailable'].includes(item.kind) || (item.file_id && !uuidPattern.test(item.file_id)) || !item.note || !['zh','en','ja','fr'].every(lang => typeof item.note[lang] === 'string' && item.note[lang].length <= 600)) return {};
-      if (item.targets !== undefined && (item.kind !== 'web' || !Array.isArray(item.targets) || item.targets.length !== 2 || new Set(item.targets).size !== 2 || item.targets.some(target => !localTargets.includes(target)))) return {};
+      if (!uuidPattern.test(id) || !item || !['web','desktop','android','sample','document','unavailable','group'].includes(item.kind) || (item.file_id && !uuidPattern.test(item.file_id)) || !item.note || !['zh','en','ja','fr'].every(lang => typeof item.note[lang] === 'string' && item.note[lang].length <= 600)) return {};
+      if (item.targets !== undefined && (!['web','group'].includes(item.kind) || !Array.isArray(item.targets) || !item.targets.length || item.targets.length > 8 || new Set(item.targets).size !== item.targets.length || item.targets.some(target => !localTargets.includes(target)) || (item.kind === 'web' && item.targets.slice().sort().join(',') !== 'admin,chat'))) return {};
+      if (item.kind === 'group' && !item.targets) return {};
     }
     return catalog;
   } catch { return {}; }

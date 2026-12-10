@@ -10,7 +10,7 @@ export function exportCatalog(config) {
   for (const [id,project] of Object.entries(config.projects)) {
     if (!project.display) continue;
     const {kind,note,file_id} = project.display;
-    const expected = {docker:'web',open:'web',native:project.open_url ? 'web' : 'desktop',sample:'sample',android:'android'}[project.mode];
+    const expected = {docker:'web',open:'web',native:project.open_url ? 'web' : 'desktop',sample:'sample',android:'android',group:'group'}[project.mode];
     if (expected ? kind !== expected : !['document','unavailable'].includes(kind)) throw new Error('catalog');
     if (kind === 'document' && !file_id) throw new Error('catalog');
     // Explicitly copy public fields; never serialize executable paths, environment or container data.

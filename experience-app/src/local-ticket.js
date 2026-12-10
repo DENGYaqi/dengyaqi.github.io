@@ -5,7 +5,7 @@ const bytes = value => Uint8Array.from(atob(value.replaceAll('-', '+').replaceAl
 const json = value => encode(new TextEncoder().encode(JSON.stringify(value)));
 const read = value => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes(value)));
 const algorithm = { name: 'ECDSA', namedCurve: 'P-256' };
-export const localTargets = ['admin', 'chat'];
+export const localTargets = ['admin', 'chat', 'android', 'training', 'matlab', 'extension', 'api', 'recognition', 'synthesis', 'store', 'booking'];
 
 export async function issueLocalTicket(privateKey, projectId, lang, issuer, timestamp = now(), target) {
   if (target !== undefined && !localTargets.includes(target)) throw new Error('ticket');

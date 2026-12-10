@@ -39,6 +39,13 @@ Windows 交接链接时可能将 `yaqi-local://launch?ticket=…` 规范化为 `
 | `native` | `programs` 包含 1–3 个固定程序，依次执行；可登记已有 Docker 依赖。有 `open_url` 时等待 `health_urls`，否则打开桌面程序。 |
 | `sample` | 一个固定程序，在时限内执行离线样例，状态页用纯文本显示最多 16000 字符的结果。 |
 | `android` | 固定 `adb`、`apk` 及其 SHA-256、模拟器 `serial`/`avd`、包名、完整 activity、`version_code` 和 `emulator` 程序；核验安装包指纹后打开应用。 |
+| `group` | 一个项目登记多个固定子入口，每个入口使用自己的 `native`、`sample`、`android` 或 Docker 配置；签名绑定所选入口，不接受网页传入命令。 |
+
+分组仅允许一层，可使用 `admin`、`chat`、`android`、`training`、`matlab`、`extension`、`api`、`recognition`、`synthesis`、`store`、`booking` 中已登记的目标。多个子入口需要复用同一服务时，程序使用相同的固定 `key` 和完整程序配置；不同配置不能接管仍存活的服务。`matlab` 是兼容保留的入口标识，实际采用 Octave 离线回放时，页面必须明确标注。
+
+原生程序和样例可登记 `readiness_program`，在启动程序前检查既有本机模型；模型辅助程序仅使用已经安装且指纹匹配的 Ollama 和指定模型，不下载模型。样例、兼容运行、硬件和企业接口的验证范围须在四语说明中一致标明。
+
+维护者可运行 `node local-launcher/review.mjs --config <私有配置路径> --key <本机签名私钥路径> --checklist <私有验收清单路径>` 打开 loopback 验收页。该页复用正式启动模块，仅签发本机已登记的项目，不作为线上服务部署；签名密钥和验收清单留在仓库外。
 
 每个程序登记绝对路径 `executable`、`sha256`、`cwd`、固定字符串数组 `args`、`files: [{path,sha256}]`；可选的 `env_file` 是仓库外的环境变量 JSON，必须同时列入 `files`。运行前核验所有程序和文件，执行时不使用 shell、不接收网页命令。程序、脚本、JAR、环境配置等变更后需要重新审核指纹。使用 Java/Python 的项目也应登记实际加载的成品与依赖文件。
 

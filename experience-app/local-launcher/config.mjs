@@ -21,22 +21,31 @@ const pathValue = value => typeof value === 'string' && isAbsolute(value) && !/[
 export function validateProgram(program) {
   if (!program || !pathValue(program.executable) || !sha256(program.sha256) || !pathValue(program.cwd) || !Array.isArray(program.args) || program.args.length > 40 || program.args.some(arg => typeof arg !== 'string' || arg.length > 4096 || /[\r\n\0]/.test(arg)) || !Array.isArray(program.files) || program.files.some(file => !pathValue(file.path) || !sha256(file.sha256))) throw new Error('config');
   if (program.env_file && (!pathValue(program.env_file) || !program.files.some(file => file.path === program.env_file))) throw new Error('config');
+  if (program.key !== undefined && (typeof program.key !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(program.key))) throw new Error('config');
 }
 export function validateConfig(config) {
   if (config.version !== 1 || !publicOrigin(config.issuer) || !isAbsolute(config.docker_path) || !isAbsolute(config.state_path) || config.public_key?.kty !== 'EC' || config.public_key.crv !== 'P-256' || config.public_key.d || !/^[A-Za-z0-9_-]{43}$/.test(config.public_key.x) || !/^[A-Za-z0-9_-]{43}$/.test(config.public_key.y) || !/^[a-zA-Z0-9_-]+$/.test(config.context?.name) || !/^npipe:\/\/\/\/\.\/pipe\/[a-zA-Z0-9_-]+$/.test(config.context.endpoint) || !config.projects || Array.isArray(config.projects)) throw new Error('config');
-  for (const [id, project] of Object.entries(config.projects)) {
-    if (!uuidPattern.test(id) || typeof project.title !== 'string' || project.title.length > 160 || !['docker','open','native','sample','android','unavailable'].includes(project.mode)) throw new Error('config');
+  function validateProject(project, grouped = false) {
+    if (typeof project.title !== 'string' || project.title.length > 160 || !['docker','open','native','sample','android','unavailable','group'].includes(project.mode)) throw new Error('config');
     if (project.reason && (typeof project.reason !== 'object' || Object.entries(project.reason).some(([lang, text]) => !['zh','en','ja','fr'].includes(lang) || typeof text !== 'string' || text.length > 600))) throw new Error('config');
-    if (project.targets !== undefined && (project.mode !== 'docker' || !project.targets || Array.isArray(project.targets) || Object.keys(project.targets).sort().join(',') !== localTargets.join(',') || project.readiness_program || project.open_url || project.health_urls)) throw new Error('config');
+    if (project.mode === 'group') {
+      if (grouped || !project.targets || Array.isArray(project.targets) || !Object.keys(project.targets).length || Object.keys(project.targets).length > 8 || Object.keys(project.targets).some(key => !localTargets.includes(key)) || ['programs','containers','android','open_url','health_urls','readiness_program'].some(key => project[key] !== undefined) || !Number.isInteger(project.timeout_seconds) || project.timeout_seconds < 5 || project.timeout_seconds > 600) throw new Error('config');
+      for (const target of Object.values(project.targets)) {
+        if (!target || typeof target !== 'object' || Array.isArray(target) || target.targets) throw new Error('config');
+        validateProject({...target,title:project.title},true);
+      }
+      return;
+    }
+    if (project.targets !== undefined && (project.mode !== 'docker' || !project.targets || Array.isArray(project.targets) || Object.keys(project.targets).sort().join(',') !== 'admin,chat' || project.readiness_program || project.open_url || project.health_urls)) throw new Error('config');
     for (const destination of project.targets ? Object.values(project.targets) : [project]) {
       if (!destination || typeof destination !== 'object' || Array.isArray(destination)) throw new Error('config');
       if (project.targets && Object.keys(destination).some(key => !['open_url','health_urls','readiness_program'].includes(key))) throw new Error('config');
       if (destination.readiness_program) {
-        if (project.mode !== 'docker' || destination.readiness_program.env_file) throw new Error('config');
+        if (!['docker','native','sample'].includes(project.mode) || destination.readiness_program.env_file) throw new Error('config');
         validateProgram(destination.readiness_program);
       }
     }
-    if (project.mode === 'unavailable') continue;
+    if (project.mode === 'unavailable') return;
     if (!Number.isInteger(project.timeout_seconds) || project.timeout_seconds < 5 || project.timeout_seconds > (project.mode === 'docker' ? 600 : 180)) throw new Error('config');
     if (['native','sample'].includes(project.mode)) {
       if (!Array.isArray(project.programs) || !project.programs.length || project.programs.length > 3 || (project.mode === 'sample' && project.programs.length !== 1)) throw new Error('config');
@@ -53,7 +62,7 @@ export function validateConfig(config) {
     }
     if (['sample','android'].includes(project.mode) || (project.mode === 'native' && !project.open_url)) {
       if (project.open_url || project.health_urls) throw new Error('config');
-      continue;
+      return;
     }
     for (const destination of project.targets ? Object.values(project.targets) : [project]) {
       localUrl(destination.open_url);
@@ -64,6 +73,10 @@ export function validateConfig(config) {
       if (!Array.isArray(project.containers) || !project.containers.length || project.containers.length > 20 || new Set(project.containers.map(item => item.id)).size !== project.containers.length) throw new Error('config');
       for (const item of project.containers) if (!/^[0-9a-f]{64}$/.test(item.id) || !/^[0-9a-f]{64}$/.test(item.fingerprint)) throw new Error('config');
     }
+  }
+  for (const [id, project] of Object.entries(config.projects)) {
+    if (!uuidPattern.test(id) || !project || typeof project !== 'object' || Array.isArray(project)) throw new Error('config');
+    validateProject(project);
   }
   return config;
 }

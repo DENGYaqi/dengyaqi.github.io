@@ -72,6 +72,8 @@ export default String.raw`(() => {
       finally { button.disabled = false; }
     });
     disposers.set(panel, () => { panel.dataset.disposed = 'true'; clearTimeout(expiryTimer); });
+    // Prepare only the signed link; opening the application still requires a real click.
+    form.requestSubmit?.();
   }
   }
   initialize(document);

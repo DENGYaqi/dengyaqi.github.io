@@ -103,7 +103,9 @@ export class NativeRuntime {
     if (project.mode === 'android') return this.android(project,store,update,recordStarted);
     // Check every executable and artifact before starting dependencies or programs.
     for (const program of project.programs) await this.preflight(program);
+    if (project.readiness_program) await this.preflight(project.readiness_program);
     if (project.containers) await this.docker.startContainers(project,update,recordStarted);
+    if (project.readiness_program) await this.docker.runReadiness(project.readiness_program,project.timeout_seconds*1000,recordStarted);
     update('starting');
     if (project.mode === 'sample') {
       const program = project.programs[0];
@@ -113,8 +115,8 @@ export class NativeRuntime {
       return { output:String(result.stdout || '').slice(0,16000) };
     }
     const processes = [];
-    for (const [index, program] of project.programs.entries()) processes.push(await this.ensureProgram(program,`${id}:${index}`,store,!project.open_url,recordStarted));
-    const url = project.open_url ? await this.docker.launch({...project,mode:'open'},update,recordStarted) : undefined;
+    for (const [index, program] of project.programs.entries()) processes.push(await this.ensureProgram(program,`${id}:${program.key ?? index}`,store,!project.open_url,recordStarted));
+    const url = project.open_url ? await this.docker.launch({...project,mode:'open',readiness_program:undefined},update,recordStarted) : undefined;
     // HTTP success alone may come from another service after our process exits.
     for (const process of processes) {
       const current = await this.inspectProgram(process.pid);
