@@ -1,0 +1,36 @@
+{
+  "release": "2026-12-10-japanese-speech-detail",
+  "milestone": "detail-revision",
+  "project_id": "1ffc4032-02c9-4645-9a57-3169026ebaef",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "approved_detail_sha256": "c10513f2040cfebff558c47f760744a728c75ee53be146aa926a3ddd98d39ac3",
+  "published_translations_sha256": "352e5b0cd52307f304c1afa31c538a1dba5177f60312a8bbad2476ee80bea1be",
+  "selected_media_sha256": "44f7a738747e0f5aad3cde705d823b41b903b5d2ebe1acfe572285c7ed352e39",
+  "hash_encoding": "SHA-256 of compact UTF-8 JSON",
+  "new_private_media": 10,
+  "body_images_per_language": 7,
+  "content_only": true,
+  "worker_deployed": false,
+  "content_storage": "private D1 and R2",
+  "startup_policy_unchanged": true,
+  "view_access_unchanged": true,
+  "original_card_media_preserved": true,
+  "online_metadata_tags_and_stack_preserved": true,
+  "standalone_contribution_line": false,
+  "validation": {
+    "local_related_tests": 24,
+    "production_languages": 4,
+    "production_layouts": 8,
+    "image_viewer_checks": 56,
+    "production_content_matches": true,
+    "other_project_records_preserved": 30,
+    "access_and_runtime_relations_unchanged": true,
+    "page_errors": 0,
+    "console_errors": 0
+  }
+}
