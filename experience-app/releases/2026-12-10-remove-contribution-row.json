@@ -1,0 +1,23 @@
+{
+  "release": "2026-12-10-remove-contribution-row",
+  "milestone": "project-detail-layout-revision",
+  "projects": 31,
+  "languages": ["zh", "en", "ja", "fr"],
+  "code_commit": "8a24440ab7459294a96e50cd0d6ed78f9d146db2",
+  "worker_deployed": true,
+  "worker_version": "78ba3add-2ef4-4828-b49a-e1c636a1059d",
+  "validation": {
+    "release_tests": 171,
+    "local_detail_pages": 124,
+    "local_list_pages": 12,
+    "local_contribution_rows": 0,
+    "production_browser_detail_pages": 2,
+    "production_browser_languages_sampled": ["zh", "en"],
+    "production_contribution_rows": 0,
+    "production_facts_and_implementation_preserved": true,
+    "code_commit_pages_workflow": "success"
+  },
+  "project_data_modified": false,
+  "startup_policy_unchanged": true,
+  "content_storage": "private D1 and R2"
+}
