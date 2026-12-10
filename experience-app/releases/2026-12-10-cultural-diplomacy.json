@@ -1,0 +1,34 @@
+{
+  "release": "2026-12-10-cultural-diplomacy-detail",
+  "milestone": "detail-revision",
+  "project_id": "d59c29b4-cb02-4e35-aa19-48ec280b8cf8",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "published_translations_sha256": "e8c2a455180cd416b71ab33b4c459e79253aca3c712ef4982857d1332a422633",
+  "selected_media_sha256": "3389715dd23eea06ed963e10df41592d1b99ef9031a6ebae1f48ee4139fc2c87",
+  "hash_encoding": "SHA-256 of UTF-8 JSON",
+  "new_private_media": 4,
+  "body_images_per_language": 4,
+  "content_only": true,
+  "worker_deployed": false,
+  "validation_code_commit": "16873549d6fff3e317c52c00f6276c5f48feff6e",
+  "content_storage": "private D1 and R2",
+  "mockup_visuals_removed": true,
+  "plain_title_area": true,
+  "view_access_unchanged": true,
+  "startup_policy_unchanged": true,
+  "validation": {
+    "node_tests": 171,
+    "production_languages": 4,
+    "production_layouts": 8,
+    "production_original_document_images": 4,
+    "image_viewer_checks": 32,
+    "pdf_login_required": true,
+    "old_visual_urls_anonymous_404": true,
+    "project_links_permissions_and_runtime_preserved": true
+  }
+}
