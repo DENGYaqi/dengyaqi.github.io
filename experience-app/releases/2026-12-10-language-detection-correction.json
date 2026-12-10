@@ -1,0 +1,18 @@
+{
+  "release": "2026-12-10-language-detection-detail-correction",
+  "project_id": "389ee095-c0fc-4a22-bb0e-47a323aa43d8",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "change": "remove_standalone_contribution_row",
+  "content_only": true,
+  "worker_deployed": false,
+  "new_private_media": 0,
+  "body_and_media_preserved": true,
+  "access_and_startup_preserved": true,
+  "production_languages_verified": 4,
+  "published_translations_sha256": "3d8630a6c9e24385185f8dd44654cc8dd67a13ec47a343bafb3409f94b43d311"
+}
