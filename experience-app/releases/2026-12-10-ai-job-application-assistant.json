@@ -1,0 +1,39 @@
+{
+  "release": "2026-12-10-ai-job-application-assistant-detail",
+  "milestone": "detail-revision",
+  "project_id": "ff7d3298-65ff-47ce-a4df-b6eab37081ab",
+  "languages": [
+    "zh",
+    "en",
+    "ja",
+    "fr"
+  ],
+  "approved_translations_sha256": "0bed7632d9b7022062b7d9c7f4f714e90991ead8bb8cef798a11c4a50c0b8140",
+  "published_translations_sha256": "1de653f25c68e141f821a9c45bf0dfff2915dba66ccfa74c498de8ebf5136f00",
+  "media_manifest_sha256": "36ba5f61bd097ad6bafa44ad4c453bce4422161cbbe8c643dfd4aa87a2258bdb",
+  "hash_encoding": "SHA-256 of UTF-8 JSON.stringify",
+  "new_private_media": 7,
+  "content_only": true,
+  "worker_deployed": false,
+  "observed_worker_version": "d6a8d943-f1a5-4344-bf4e-0b994204fbcc",
+  "validation_code_commit": "0898c78728f2675aa0563179e343a29b96f46fcf",
+  "startup_policy_unchanged": true,
+  "original_card_media_preserved": true,
+  "validation": {
+    "release_tests": 44,
+    "production_languages": 4,
+    "production_detail_images_per_language": 4,
+    "production_selected_media": 7,
+    "production_media_hashes_match": true,
+    "production_access_checks": 5,
+    "production_narrative_and_images_match": true,
+    "production_access_runtime_and_attachments_unchanged": true,
+    "original_media_records_preserved": 7,
+    "concurrent_other_project_updates_preserved": 3,
+    "production_chrome_content_verified": true,
+    "production_browser_screenshot_check": "incomplete_window_geometry_unavailable",
+    "local_four_language_desktop_and_phone_verified": true,
+    "local_image_viewer_and_scroll_restore_verified": true
+  },
+  "content_storage": "private D1 and R2"
+}
